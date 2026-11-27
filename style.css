@@ -134,7 +134,7 @@ header.top nav{display:flex; gap:18px}
 /* PC 화면 */
 .code-form{display:flex; gap:10px; flex-wrap:wrap}
 .code-form input{
-  flex:1 1 220px; min-height:52px; font-size:24px; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
+  flex:1 1 220px; min-width:0; max-width:100%; box-sizing:border-box; min-height:52px; font-size:24px; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
   padding:0 14px; border:2.5px solid var(--ink); border-radius:14px; font-family:inherit; color:var(--ink); background:#fff;
 }
 .code-form .btn{width:auto; flex:0 0 auto; padding:0 28px}
