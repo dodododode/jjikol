@@ -338,6 +338,7 @@ function refresh() {
   $("sumSub").textContent = [busy ? `올리는 중 ${busy}` : "", fail ? `실패 ${fail}` : "", ready ? `올리기 전 ${ready}` : ""].filter(Boolean).join(" · ");
   const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
   $("barFill").style.width = total ? sumPct / total + "%" : "0";
+  keepAwake(busy > 0); // 올리는 동안 화면이 꺼지지 않게
 
   $("uploadBtn").disabled = !ready || !configured;
   $("uploadBtn").textContent = ready ? `${ready}장 올리기` : "올리기";
@@ -362,6 +363,24 @@ function refresh() {
     }, 1100);
   }
 }
+
+// 올리는 동안 화면 꺼짐 방지. 앱에서는 앱에 알리고, 브라우저에서는 브라우저 기능을 씁니다.
+let awake = false, wakeLock = null;
+function keepAwake(on) {
+  if (on === awake) return;
+  awake = on;
+  try { if (window.JjikolApp && window.JjikolApp.keepScreenOn) window.JjikolApp.keepScreenOn(on); } catch (e) {}
+  try {
+    if (on && navigator.wakeLock) navigator.wakeLock.request("screen").then((l) => { wakeLock = l; if (!awake) { l.release(); wakeLock = null; } }).catch(() => {});
+    if (!on && wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  } catch (e) {}
+}
+// 다른 앱에 다녀오면 브라우저의 화면 유지가 풀리므로, 돌아왔을 때 다시 겁니다.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && awake && !wakeLock && navigator.wakeLock) {
+    navigator.wakeLock.request("screen").then((l) => { wakeLock = l; }).catch(() => {});
+  }
+});
 
 let announced = false; // 알림창은 한 번 올릴 때마다 한 번만
 $("doneOk").addEventListener("click", () => { $("doneBox").hidden = true; });
