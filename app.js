@@ -339,6 +339,9 @@ function refresh() {
   const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
   $("barFill").style.width = total ? sumPct / total + "%" : "0";
   keepAwake(busy > 0); // 올리는 동안 화면이 꺼지지 않게
+  // 상황에 맞는 안내만 보여 줍니다
+  $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요." : ready > 0 ? "사진을 누르면 마스킹할 수 있습니다." : "";
+  $("hintLine").hidden = !(busy > 0 || ready > 0);
 
   $("uploadBtn").disabled = !ready || !configured;
   $("uploadBtn").textContent = ready ? `${ready}장 올리기` : "올리기";

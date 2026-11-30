@@ -1,7 +1,7 @@
 :root{
   /* 홈페이지와 같은 색: 남색 글씨, 파랑 강조, 노랑 포인트 */
   --bg:#f4f6fa; --card:#fff; --ink:#131a2b; --sub:#56607a; --line:#d9deea;
-  --accent:#2b5cff; --accent-soft:#e9eeff; --yellow:#ffd43b; --ok:#19a974; --bad:#c2302a; --warn-bg:#fff4d6;
+  --accent:#2b5cff; --accent-soft:#e9eeff; --yellow:#ffd43b; --ok:#0d8259; --bad:#c2302a; --warn-bg:#fff4d6;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -17,7 +17,7 @@ header.top h1{font-size:24px; font-weight:900; margin:0; letter-spacing:-.03em; 
 header.top h1 a{color:inherit; text-decoration:none; display:flex; align-items:center; gap:8px; font-size:inherit; font-weight:inherit}
 header.top h1 i{width:13px; height:13px; border-radius:50%; background:var(--yellow); box-shadow:0 0 0 3px var(--ink); margin-left:3px}
 header.top h1 small{font-size:17px; font-weight:700; color:var(--sub); letter-spacing:-.01em}
-header.top a{font-size:15px; color:var(--ink); font-weight:700; text-decoration:none}
+header.top a{font-size:15px; color:var(--ink); font-weight:700; text-decoration:none; min-height:44px; display:inline-flex; align-items:center}
 header.top nav{display:flex; gap:18px}
 .panel{background:var(--card); border:2.5px solid var(--ink); border-radius:18px; padding:16px; margin-bottom:14px}
 .muted{color:var(--sub); font-size:14px}
@@ -51,7 +51,7 @@ header.top nav{display:flex; gap:18px}
 .codebar{display:flex; align-items:center; gap:10px; padding:6px 8px 6px 16px; margin-bottom:22px; background:#fff; border:1.5px solid var(--line); border-radius:14px}
 .codebar .lab{font-size:13px; color:var(--sub); flex:none}
 .codebar .code{font-size:18px; font-weight:800; letter-spacing:.08em; flex:1; min-width:0}
-.codebar .linkbtn{flex:none; padding:8px 12px; font-size:14px}
+.codebar .linkbtn{flex:none; padding:8px 14px; font-size:15px; min-height:44px}
 
 /* 처음 화면의 두 선택: 사진 보관함(위), 사진 촬영(아래). 화면 가운데에 놓습니다. */
 .wrap.app{display:flex; flex-direction:column; min-height:calc(100vh - 24px); min-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
@@ -93,9 +93,11 @@ header.top nav{display:flex; gap:18px}
 .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px}
 .tile{position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; background:#e6ebf5}
 .tile img{width:100%; height:100%; object-fit:cover; display:block}
-.tile .num{position:absolute; left:4px; top:4px; background:rgba(0,0,0,.6); color:#fff; font-size:11px; padding:1px 6px; border-radius:8px}
-.tile .x{position:absolute; right:2px; top:2px; width:30px; height:30px; border:0; border-radius:15px; background:rgba(0,0,0,.6); color:#fff; font-size:16px; line-height:1; cursor:pointer}
-.tile .state{position:absolute; inset:auto 0 0 0; padding:3px 4px; font-size:12px; font-weight:700; text-align:center; color:#fff; background:rgba(0,0,0,.55)}
+.tile .num{position:absolute; left:4px; top:4px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; font-weight:700; padding:1px 7px; border-radius:9px}
+/* × 버튼: 보이는 동그라미는 28px, 누르는 영역은 44px */
+.tile .x{position:absolute; right:0; top:0; width:44px; height:44px; border:0; padding:10px 13px 0 0; background:none; color:#fff; font-size:16px; line-height:1; cursor:pointer; isolation:isolate; display:flex; justify-content:flex-end; align-items:flex-start; font-family:inherit}
+.tile .x::before{content:""; position:absolute; right:4px; top:4px; width:28px; height:28px; border-radius:14px; background:rgba(0,0,0,.6); z-index:-1}
+.tile .state{position:absolute; inset:auto 0 0 0; padding:4px 4px; font-size:13px; font-weight:700; text-align:center; color:#fff; background:rgba(0,0,0,.55)}
 .tile.up .state{background:rgba(43,92,255,.92)}
 .tile.done .state{background:var(--ok)}
 .tile.fail .state{background:var(--bad)}
@@ -119,7 +121,7 @@ header.top nav{display:flex; gap:18px}
 .ed-bar button.main{background:var(--accent); border-color:var(--accent)}
 .ed-bar button[disabled]{opacity:.4}
 .tile.ready{cursor:pointer}
-.tile .mask{position:absolute; left:4px; bottom:22px; background:#111; color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:8px}
+.tile .mask{position:absolute; left:4px; bottom:27px; background:#111; color:#fff; font-size:11px; font-weight:700; padding:1px 6px; border-radius:8px}
 
 /* 알림창 */
 .overlay{position:fixed; inset:0; background:rgba(15,25,35,.55); display:flex; align-items:center; justify-content:center; padding:20px; z-index:10}
@@ -153,3 +155,8 @@ header.top nav{display:flex; gap:18px}
 .card button{border:0; border-top:1px solid var(--line); background:#fff; color:var(--accent); font-weight:700; padding:10px; font-family:inherit; font-size:14px; cursor:pointer; margin-top:auto}
 .empty{text-align:center; color:var(--sub); padding:36px 0}
 @media (prefers-reduced-motion:reduce){ .bar i,.tile .fill,.tile.gone{transition:none} }
+
+/* 맨 아래 링크: 서로 떨어뜨리고 누르는 영역을 키움 */
+.footlinks{text-align:center; font-size:13px; color:var(--sub); margin:6px 0 0; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:0 4px}
+.footlinks a{color:inherit; display:inline-flex; align-items:center; min-height:44px; padding:0 8px}
+.footlinks span{padding:0 8px}

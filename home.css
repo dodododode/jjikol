@@ -1,7 +1,7 @@
 /* 홈페이지 전용 스타일 */
 :root{
   --bg:#f4f6fa; --ink:#131a2b; --sub:#56607a; --line:#d9deea;
-  --blue:#2b5cff; --yellow:#ffd43b; --ok:#19a974; --card:#fff;
+  --blue:#2b5cff; --yellow:#ffd43b; --ok:#0d8259; --card:#fff;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%; scroll-behavior:smooth}
@@ -32,7 +32,7 @@ a{color:inherit}
   flex:1; min-width:0; height:62px; border:2.5px solid var(--ink); border-radius:14px; background:#fff;
   font-weight:800; font-size:24px; font-family:inherit; letter-spacing:.1em; padding:0 18px; text-transform:uppercase; color:var(--ink);
 }
-.code-form input::placeholder{letter-spacing:0; font-weight:600; font-size:17px; color:#9aa3b8}
+.code-form input::placeholder{letter-spacing:0; font-weight:600; font-size:17px; color:#6b7590}
 .code-form button{
   height:62px; padding:0 28px; border:0; border-radius:14px; background:var(--ink); color:#fff;
   font-weight:800; font-size:18px; font-family:inherit; cursor:pointer; white-space:nowrap;
@@ -232,7 +232,7 @@ a{color:inherit}
 .my-asks .wait{margin-top:10px; font-size:15px; color:var(--sub)}
 .lookup{display:flex; gap:10px; max-width:460px}
 .lookup input{flex:1; min-width:0; height:52px; border:2.5px solid var(--ink); border-radius:12px; padding:0 14px; font-family:inherit; font-size:18px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--ink); background:#fff}
-.lookup input::placeholder{letter-spacing:0; font-weight:600; font-size:16px; color:#9aa3b8}
+.lookup input::placeholder{letter-spacing:0; font-weight:600; font-size:16px; color:#6b7590}
 .lookup button{height:52px; padding:0 20px; font-size:16px}
 
 /* 맨 아래 법 안내: 접었다 펴기 */

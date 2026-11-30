@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-192.png">
   <title>사진 올리기</title>
-  <link rel="stylesheet" href="style.css?v=33">
+  <link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 <div class="wrap app">
@@ -46,7 +46,7 @@
       <span class="muted" id="sumSub"></span>
     </div>
     <div class="bar"><i id="barFill"></i></div>
-    <p class="muted" style="margin:10px 0 0">올리기 전에 사진을 누르면 마스킹할 수 있습니다. 올리는 동안에는 화면을 켜 두세요.</p>
+    <p class="muted" id="hintLine" style="margin:10px 0 0">사진을 누르면 마스킹할 수 있습니다.</p>
     <div class="grid" id="grid"></div>
     <div class="stack" style="margin-top:14px">
       <button class="btn go" id="uploadBtn" type="button" disabled>올리기</button>
@@ -55,7 +55,7 @@
   </section>
 
   <p class="muted" style="margin-top:18px; text-align:center">개인정보나 민감한 내용이 없는지 확인하고 올려 주세요.</p>
-  <p class="muted" style="text-align:center; font-size:13px"><a href="index.html?home=1" style="color:inherit">홈페이지 보기</a> · <a href="privacy.html" style="color:inherit">개인정보처리방침</a> · <a href="#" id="newCode" style="color:inherit">코드 바꾸기</a> · 버전 21</p>
+  <p class="footlinks"><a href="index.html?home=1">홈페이지 보기</a><a href="privacy.html">개인정보처리방침</a><a href="#" id="newCode">코드 바꾸기</a><span>버전 22</span></p>
 </div>
 
 <!-- 가리기 화면 -->
@@ -94,6 +94,6 @@
   }, 8000);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
-<script type="module" src="app.js?v=46"></script>
+<script type="module" src="app.js?v=47"></script>
 </body>
 </html>
