@@ -55,8 +55,7 @@ $("copyCode").addEventListener("click", async () => {
       ok = document.execCommand("copy"); t.remove();
     } catch (e2) {}
   }
-  btn.textContent = ok ? "복사됨" : "복사 실패";
-  setTimeout(() => { btn.textContent = "복사"; }, 1500);
+  toast(ok ? "코드를 복사했어요" : "복사하지 못했어요");
 });
 // 코드 바꾸기 (코드가 다른 사람에게 알려졌을 때)
 $("newCode").addEventListener("click", (e) => {
@@ -310,12 +309,30 @@ $("edDone").addEventListener("click", async () => {
     thumbQueue.push(it); runThumbs();
     closeEditor();
     refresh();
+    toast("마스킹을 저장했어요");
   } catch (e) {
     console.error(e);
     alert("마스킹한 사진을 만들지 못했습니다. 다시 시도해 주세요.");
   }
   $("edDone").disabled = false;
 });
+
+// ── 작은 움직임 ───────────────────────────
+// 진행 막대: 0~100
+function setBar(pct) {
+  const p = Math.max(0, Math.min(100, pct));
+  $("barFill").style.transform = `scaleX(${p / 100})`;
+  $("barFill").parentNode.classList.toggle("done", p >= 100);
+}
+// 토스트: 짧은 안내 문구가 서서히 나타났다 사라집니다
+let toastTimer = 0;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("on"), 1800);
+}
 
 // ── 화면 갱신 ─────────────────────────────
 const LABEL = { ready: "눌러서 마스킹", wait: "대기 중", done: "완료", fail: "실패 · 눌러서 재시도" };
@@ -337,14 +354,17 @@ function refresh() {
   $("sumMain").textContent = `${total}장 중 ${done}장 완료`;
   $("sumSub").textContent = [busy ? `올리는 중 ${busy}` : "", fail ? `실패 ${fail}` : "", ready ? `올리기 전 ${ready}` : ""].filter(Boolean).join(" · ");
   const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
-  $("barFill").style.width = total ? sumPct / total + "%" : "0";
+  setBar(total ? sumPct / total : 0);
   keepAwake(busy > 0); // 올리는 동안 화면이 꺼지지 않게
   // 상황에 맞는 안내만 보여 줍니다
   $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요." : ready > 0 ? "사진을 누르면 마스킹할 수 있습니다." : "";
   $("hintLine").hidden = !(busy > 0 || ready > 0);
 
-  $("uploadBtn").disabled = !ready || !configured;
-  $("uploadBtn").textContent = ready ? `${ready}장 올리기` : "올리기";
+  const ub = $("uploadBtn");
+  ub.disabled = !ready || !configured;
+  ub.classList.toggle("loading", busy > 0 && !ready); // 올리는 중: 빙글빙글 표시
+  if (busy > 0 && !ready) ub.innerHTML = '<i class="spin" aria-hidden="true"></i>올리는 중…';
+  else ub.textContent = ready ? `${ready}장 올리기` : "올리기";
   $("retryBtn").hidden = !fail || busy > 0;
   $("retryBtn").textContent = `실패한 ${fail}장 다시 올리기`;
   $("queuePanel").hidden = total === 0;
@@ -475,7 +495,7 @@ function refreshBar() { // 진행 막대만 가볍게 갱신
   barTimer = setTimeout(() => {
     barTimer = 0;
     const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
-    $("barFill").style.width = items.length ? sumPct / items.length + "%" : "0";
+    setBar(items.length ? sumPct / items.length : 0);
   }, 150);
 }
 function explain(e) {

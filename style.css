@@ -87,7 +87,8 @@ header.top nav{display:flex; gap:18px}
 .summary{display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px}
 .summary b{font-size:17px}
 .bar{height:10px; background:#e6ebf5; border-radius:5px; overflow:hidden}
-.bar i{display:block; height:100%; width:0; background:var(--accent); transition:width .2s}
+.bar i{display:block; height:100%; width:100%; background:var(--accent); border-radius:5px; transform:scaleX(0); transform-origin:left center; transition:transform .3s ease-out, background-color .2s ease}
+.bar.done i{background:var(--ok)}
 
 /* 사진 타일 */
 .grid{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px}
@@ -160,3 +161,13 @@ header.top nav{display:flex; gap:18px}
 .footlinks{text-align:center; font-size:13px; color:var(--sub); margin:6px 0 0; display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:0 4px}
 .footlinks a{color:inherit; display:inline-flex; align-items:center; min-height:44px; padding:0 8px}
 .footlinks span{padding:0 8px}
+
+/* ── 작은 움직임 (v48) ── */
+/* 올리는 중 버튼: 흐려지지 않고 빙글빙글 표시 */
+.btn.loading[disabled]{opacity:1; background:#5b7fff; border-color:#5b7fff}
+.spin{width:18px; height:18px; margin-right:10px; border-radius:50%; border:2.5px solid rgba(255,255,255,.4); border-top-color:#fff; animation:spin .9s linear infinite; flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* 토스트: 서서히 나타났다 사라짐 */
+.toast{position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:calc(100% - 40px); padding:12px 18px; border-radius:22px; background:rgba(19,26,43,.94); color:#fff; font-size:15px; font-weight:700; white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .13s ease; z-index:30}
+.toast.on{opacity:1; transition:opacity .18s ease}
+@media (prefers-reduced-motion:reduce){ .bar i,.toast,.toast.on{transition:none} .spin{animation-duration:2s} }
