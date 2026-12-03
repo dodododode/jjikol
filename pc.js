@@ -3,6 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getStorage, ref, listAll, getMetadata, getDownloadURL, deleteObject, getBlob }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { makeZip } from "./zip.js";
+import { ask, notify } from "./ui.js?v=51";
 
 const APP = window.APP;
 const $ = (id) => document.getElementById(id);
@@ -29,7 +30,7 @@ $("codeInput").addEventListener("input", (e) => {
 $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const c = clean($("codeInput").value);
-  if (c.length !== 8) { alert("코드는 8자리입니다."); return; }
+  if (c.length !== 8) { notify("코드는 8자리입니다."); return; }
   code = c;
   remember(c);
   load();
@@ -39,8 +40,8 @@ function remember(c) {
   try { localStorage.setItem("pcCode", c); } catch (e) {}
   $("forget").hidden = false;
 }
-$("forget").addEventListener("click", () => {
-  if (!confirm("이 PC에 기억해 둔 코드를 지울까요?\n여러 사람이 함께 쓰는 PC라면 지워 두는 것이 안전합니다.")) return;
+$("forget").addEventListener("click", async () => {
+  if (!(await ask({ title: "기억해 둔 코드를 지울까요?", msg: "여러 사람이 함께 쓰는 PC라면 지워 두는 것이 안전합니다.", ok: "지우기" }))) return;
   try { localStorage.removeItem("pcCode"); } catch (e) {}
   code = ""; photos = [];
   $("codeInput").value = ""; $("forget").hidden = true; $("listPanel").hidden = true;
@@ -254,10 +255,10 @@ $("dlSel").addEventListener("click", () => {
 });
 $("delSel").addEventListener("click", async () => {
   const sel = photos.filter((p) => p.checked);
-  if (!sel.length || !confirm(`선택한 ${sel.length}장을 받지 않고 서버에서 지울까요? 되돌릴 수 없습니다.`)) return;
+  if (!sel.length || !(await ask({ title: `선택한 ${sel.length}장을 지울까요?`, msg: "받지 않고 서버에서 지웁니다. 되돌릴 수 없습니다.", ok: "지우기", danger: true }))) return;
   const failed = [];
   await Promise.all(sel.map((p) => removeFromServer(p).catch(() => failed.push(p))));
-  if (failed.length) alert(`${failed.length}장은 지우지 못했습니다.`);
+  if (failed.length) await notify(`${failed.length}장은 지우지 못했습니다.`);
   load();
 });
 

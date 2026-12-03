@@ -3,6 +3,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getStorage, ref, uploadBytesResumable, uploadBytes, deleteObject }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
+import { ask, notify } from "./ui.js?v=51";
+
 const APP = window.APP;
 const $ = (id) => document.getElementById(id);
 const bootMsg = $("bootMsg");
@@ -58,9 +60,9 @@ $("copyCode").addEventListener("click", async () => {
   toast(ok ? "코드를 복사했어요" : "복사하지 못했어요");
 });
 // 코드 바꾸기 (코드가 다른 사람에게 알려졌을 때)
-$("newCode").addEventListener("click", (e) => {
+$("newCode").addEventListener("click", async (e) => {
   e.preventDefault();
-  if (!confirm("코드를 새로 바꿀까요?\n바꾸면 PC에서도 새 코드를 다시 입력해야 하고, 이전 코드로 올린 사진은 이전 코드로만 볼 수 있습니다.")) return;
+  if (!(await ask({ title: "코드를 새로 바꿀까요?", msg: "바꾸면 PC에서도 새 코드를 다시 입력해야 하고, 이전 코드로 올린 사진은 이전 코드로만 볼 수 있습니다.", ok: "바꾸기" }))) return;
   code = makeCode();
   try { localStorage.setItem("code", code); } catch (e) {}
   showCode();
@@ -76,7 +78,7 @@ function addFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
   const room = APP.maxPhotos - items.filter((i) => i.state !== "done").length;
-  if (files.length > room) alert(`한 번에 ${APP.maxPhotos}장까지 올릴 수 있습니다. 앞에서부터 ${Math.max(room, 0)}장만 추가합니다.`);
+  if (files.length > room) notify(`한 번에 ${APP.maxPhotos}장까지 올릴 수 있습니다. 앞에서부터 ${Math.max(room, 0)}장만 추가합니다.`);
   files.slice(0, Math.max(room, 0)).forEach((file) => {
     const it = { id: ++seq, file, state: "ready", pct: 0, err: "" };
     it.el = makeTile(it);
@@ -177,7 +179,7 @@ async function openEditor(it) {
   } catch (e) {
     console.error(e);
     $("editor").hidden = true;
-    alert("이 사진은 열 수 없어 마스킹을 할 수 없습니다. (" + (e && e.message ? e.message : e) + ")");
+    notify("이 사진은 열 수 없어 마스킹을 할 수 없습니다. (" + (e && e.message ? e.message : e) + ")");
   }
   edOpening = false;
 }
@@ -316,7 +318,7 @@ $("edDone").addEventListener("click", async () => {
     toast("마스킹을 저장했어요");
   } catch (e) {
     console.error(e);
-    alert("마스킹한 사진을 만들지 못했습니다. 다시 시도해 주세요.");
+    notify("마스킹한 사진을 만들지 못했습니다. 다시 시도해 주세요.");
   }
   $("edDone").disabled = false;
 });

@@ -133,6 +133,8 @@ header.top nav{display:flex; gap:18px}
 .dialog p{margin:10px 0 0; font-size:15px; color:var(--sub)}
 .dialog p b{color:var(--ink); letter-spacing:.06em}
 .dialog .btn{margin-top:18px}
+.dialog-btns{display:flex; gap:10px; margin-top:18px}
+.dialog-btns .btn{margin-top:0; flex:1}
 
 /* PC 화면 */
 .code-form{display:flex; gap:10px; flex-wrap:wrap}
