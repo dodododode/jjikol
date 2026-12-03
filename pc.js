@@ -237,6 +237,7 @@ async function receive(list, asZip) {
     if (failed) msg += ` ${failed}장은 받지 못해 남겨두었습니다. 빨간 표시가 된 사진을 ${RETRY}.`;
     $("resultMsg").textContent = msg.trim();
     $("resultMsg").hidden = false;
+    if (good.length) toast(`${good.length}장을 저장했어요`);
   }
   busy = false;
   $("empty").hidden = true;
@@ -271,4 +272,15 @@ $("delSel").addEventListener("click", async () => {
     code = q;
     load();
   }
+}
+
+// 토스트: 짧은 안내 문구가 서서히 나타났다 사라집니다
+let toastTimer = 0;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("on"), 2200);
 }

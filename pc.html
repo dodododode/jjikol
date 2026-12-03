@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>사진 받기</title>
-  <link rel="stylesheet" href="style.css?v=48">
+  <link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
 <div class="wrap wide">
@@ -40,7 +40,7 @@
     <div class="cards" id="cards"></div>
     <div class="empty" id="empty" hidden>올라온 사진이 없습니다. 폰에서 올린 뒤 새로고침을 눌러 주세요.<br>사진을 올렸는데도 안 보이면 코드가 맞는지 확인해 주세요.</div>
   </section>
-  <p class="muted" style="text-align:center; font-size:12px">버전 8</p>
+  <p class="muted" style="text-align:center; font-size:12px">버전 9</p>
 </div>
 
 <script src="config.js?v=28"></script>
@@ -54,6 +54,8 @@
     }
   }, 8000);
 </script>
-<script type="module" src="pc.js?v=45"></script>
+<script type="module" src="pc.js?v=49"></script>
+<!-- 짧은 안내 문구(토스트) -->
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

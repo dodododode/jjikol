@@ -85,16 +85,20 @@ function addFiles(fileList) {
     thumbQueue.push(it);
   });
   $("queuePanel").hidden = false;
-  $("doneBox").hidden = true;
+  $("doneBox").hidden = true; $("doneBox").classList.remove("out");
   runThumbs();
   refresh();
 }
 $("fileInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
 $("camInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
 
+let tileSeq = 0, tileSeqTimer = 0;
 function makeTile(it) {
   const el = document.createElement("div");
   el.className = "tile";
+  // 고른 사진이 차례로 나타납니다 (많아도 0.4초 안에 끝나게)
+  el.style.animationDelay = Math.min(tileSeq++, 10) * 35 + "ms";
+  clearTimeout(tileSeqTimer); tileSeqTimer = setTimeout(() => { tileSeq = 0; }, 60);
   el.innerHTML = '<img alt=""><span class="num"></span><button class="x" type="button" aria-label="빼기">×</button><i class="fill"></i><span class="state"></span>';
   el.querySelector(".x").addEventListener("click", (e) => {
     e.stopPropagation();
@@ -406,7 +410,11 @@ document.addEventListener("visibilitychange", () => {
 });
 
 let announced = false; // 알림창은 한 번 올릴 때마다 한 번만
-$("doneOk").addEventListener("click", () => { $("doneBox").hidden = true; });
+$("doneOk").addEventListener("click", () => {
+  const box = $("doneBox");
+  box.classList.add("out"); // 닫힐 때는 짧게 사라집니다
+  setTimeout(() => { box.hidden = true; box.classList.remove("out"); }, 140);
+});
 
 // ── 올리기 ────────────────────────────────
 const MAX_PARALLEL = 3, MAX_TRIES = 3;

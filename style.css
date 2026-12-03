@@ -170,4 +170,14 @@ header.top nav{display:flex; gap:18px}
 /* 토스트: 서서히 나타났다 사라짐 */
 .toast{position:fixed; left:50%; bottom:calc(28px + env(safe-area-inset-bottom)); transform:translateX(-50%); max-width:calc(100% - 40px); padding:12px 18px; border-radius:22px; background:rgba(19,26,43,.94); color:#fff; font-size:15px; font-weight:700; white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .13s ease; z-index:30}
 .toast.on{opacity:1; transition:opacity .18s ease}
-@media (prefers-reduced-motion:reduce){ .bar i,.toast,.toast.on{transition:none} .spin{animation-duration:2s} }
+/* 완료 창: 배경은 서서히, 창은 살짝 커지며 */
+.overlay{animation:ovIn .2s ease-out}
+.overlay .dialog{animation:popIn .2s ease-out}
+.overlay.out{opacity:0; transition:opacity .14s ease-in}
+.overlay.out .dialog{transform:scale(.97); transition:transform .14s ease-in}
+@keyframes ovIn{from{opacity:0}}
+@keyframes popIn{from{opacity:0; transform:scale(.95)}}
+/* 고른 사진: 차례로 나타남 */
+.tile{animation:tileIn .22s ease-out backwards}
+@keyframes tileIn{from{opacity:0; transform:translateY(6px) scale(.97)}}
+@media (prefers-reduced-motion:reduce){ .bar i,.toast,.toast.on,.overlay.out,.overlay.out .dialog{transition:none} .overlay,.overlay .dialog,.tile{animation:none} .spin{animation-duration:2s} }
