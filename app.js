@@ -321,6 +321,21 @@ $("edDone").addEventListener("click", async () => {
   $("edDone").disabled = false;
 });
 
+// 코드 공유: 앱에서는 앱의 공유 창을, 브라우저에서는 브라우저의 공유 창을 엽니다. 둘 다 없으면 버튼을 숨깁니다.
+(() => {
+  const btn = $("shareCode");
+  const viaApp = () => window.JjikolApp && window.JjikolApp.share;
+  if (!viaApp() && !navigator.share) return;
+  btn.hidden = false;
+  btn.addEventListener("click", async () => {
+    const text = `찍올 코드: ${pretty(code)}\nPC에서 jjikol.kr 에 접속해 이 코드를 입력하면 사진을 받을 수 있어요.`;
+    try {
+      if (viaApp()) window.JjikolApp.share(text);
+      else await navigator.share({ text });
+    } catch (e) {} // 공유 창을 그냥 닫은 경우
+  });
+})();
+
 // ── 작은 움직임 ───────────────────────────
 // 진행 막대: 0~100
 function setBar(pct) {
@@ -360,6 +375,8 @@ function refresh() {
   const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
   setBar(total ? sumPct / total : 0);
   keepAwake(busy > 0); // 올리는 동안 화면이 꺼지지 않게
+  // 사진을 골라 둔 동안에는 앱의 "당겨서 새로고침"을 꺼서, 실수로 사진이 사라지지 않게 합니다
+  try { if (window.JjikolApp && window.JjikolApp.setRefreshable) window.JjikolApp.setRefreshable(total === 0); } catch (e) {}
   // 상황에 맞는 안내만 보여 줍니다
   $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요." : ready > 0 ? "사진을 누르면 마스킹할 수 있습니다." : "";
   $("hintLine").hidden = !(busy > 0 || ready > 0);

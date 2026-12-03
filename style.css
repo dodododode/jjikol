@@ -51,7 +51,7 @@ header.top nav{display:flex; gap:18px}
 .codebar{display:flex; align-items:center; gap:10px; padding:6px 8px 6px 16px; margin-bottom:22px; background:#fff; border:1.5px solid var(--line); border-radius:14px}
 .codebar .lab{font-size:13px; color:var(--sub); flex:none}
 .codebar .code{font-size:18px; font-weight:800; letter-spacing:.08em; flex:1; min-width:0}
-.codebar .linkbtn{flex:none; padding:8px 14px; font-size:15px; min-height:44px}
+.codebar .linkbtn{flex:none; padding:8px 10px; font-size:15px; min-height:44px}
 
 /* 처음 화면의 두 선택: 사진 보관함(위), 사진 촬영(아래). 화면 가운데에 놓습니다. */
 .wrap.app{display:flex; flex-direction:column; min-height:calc(100vh - 24px); min-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
