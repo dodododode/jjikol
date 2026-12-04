@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>찍올 앱 받기</title>
+<meta name="description" content="찍올 - 폰 사진을 PC에서 코드 하나로 바로 받으세요.">
+<meta name="theme-color" content="#f4f6fa">
+<link rel="icon" href="../icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif; background:#f4f6fa; color:#131a2b; -webkit-text-size-adjust:100%}
+  .wrap{max-width:460px; margin:0 auto; padding:calc(36px + env(safe-area-inset-top)) 22px 40px; text-align:center}
+  .logo{display:inline-flex; align-items:center; gap:10px; font-size:26px; font-weight:900; letter-spacing:-.5px}
+  .logo i{width:22px; height:22px; border-radius:50%; background:#ffd23f; border:4px solid #131a2b}
+  h1{font-size:34px; line-height:1.2; letter-spacing:-1.5px; margin:26px 0 10px}
+  p{color:#56607a; font-size:16px; line-height:1.6; margin:0}
+  .btn{display:flex; align-items:center; justify-content:center; min-height:58px; margin-top:14px; padding:0 20px; border-radius:16px; border:2px solid #131a2b; background:#131a2b; color:#fff; font-size:18px; font-weight:800; text-decoration:none}
+  .btn.line{background:#fff; color:#131a2b}
+  .box{margin-top:26px; padding:22px 18px; background:#fff; border:2px solid #131a2b; border-radius:22px}
+  .box b{font-size:19px}
+  .small{font-size:14px; margin-top:16px}
+  .qr{width:200px; height:200px; image-rendering:pixelated; margin:14px auto 4px; display:block}
+  ul{list-style:none; padding:0; margin:22px 0 0; font-size:15px; color:#56607a; line-height:1.9}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo"><i></i>찍올</div>
+  <h1>폰 사진,<br>PC로 바로 받기</h1>
+  <p>찍고! 올리면! 끝!<br>케이블도 메신저도 필요 없어요.</p>
+
+  <!-- 아이폰 -->
+  <div class="box" id="ios" hidden>
+    <b>아이폰용 앱이 나왔어요</b>
+    <a class="btn" id="iosBtn" href="#">App Store에서 받기</a>
+  </div>
+
+  <!-- 안드로이드 -->
+  <div class="box" id="android" hidden>
+    <b id="andTitle">안드로이드 앱은 곧 나와요</b>
+    <a class="btn" id="andBtn" href="#" hidden>Google Play에서 받기</a>
+    <a class="btn line" href="../upload.html">지금은 설치 없이 바로 쓰기</a>
+    <p class="small">앱이 나오기 전에도 이 버튼으로 똑같이 쓸 수 있어요.</p>
+  </div>
+
+  <!-- PC -->
+  <div class="box" id="pc" hidden>
+    <b>폰 카메라로 찍어 주세요</b>
+    <img class="qr" src="qr.png" alt="찍올 앱 받기 QR 코드" width="200" height="200">
+    <a class="btn line" href="../pc.html">PC에서 사진 받으러 가기</a>
+  </div>
+
+  <ul>
+    <li>무료 · 회원가입 없음</li>
+    <li>올린 사진은 1일 뒤 자동 삭제</li>
+    <li>번호판·얼굴은 올리기 전에 가릴 수 있어요</li>
+  </ul>
+  <p class="small"><a href="../index.html" style="color:inherit">찍올 홈페이지</a></p>
+</div>
+<script>
+  // ── 스토어 주소 ──────────────────────────
+  // 아이폰: 앱스토어 주소를 알게 되면 아래 따옴표 안에 넣습니다. 비어 있으면 앱스토어 검색으로 보냅니다.
+  var APP_STORE = "";
+  // 안드로이드: 정식 출시되면 true 로 바꿉니다.
+  var PLAY_OPEN = false;
+  var PLAY_STORE = "https://play.google.com/store/apps/details?id=kr.jjikol.app";
+
+  var ua = navigator.userAgent || "";
+  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var isAndroid = /Android/.test(ua);
+  var show = function (id) { document.getElementById(id).hidden = false; };
+
+  if (isIOS) {
+    show("ios");
+    document.getElementById("iosBtn").href = APP_STORE || "https://apps.apple.com/kr/search?term=" + encodeURIComponent("찍올");
+    // 주소가 정해져 있으면 바로 앱스토어로 넘어갑니다
+    if (APP_STORE) location.replace(APP_STORE);
+  } else if (isAndroid) {
+    show("android");
+    if (PLAY_OPEN) {
+      document.getElementById("andTitle").textContent = "안드로이드용 앱이 나왔어요";
+      var b = document.getElementById("andBtn"); b.hidden = false; b.href = PLAY_STORE;
+    }
+  } else {
+    show("pc");
+  }
+</script>
+</body>
+</html>
