@@ -41,13 +41,14 @@
   <div class="box" id="android" hidden>
     <b id="andTitle">안드로이드 앱은 곧 나와요</b>
     <a class="btn" id="andBtn" href="#" hidden>Google Play에서 받기</a>
-    <a class="btn line" href="../upload.html">지금은 설치 없이 바로 쓰기</a>
-    <p class="small">앱이 나오기 전에도 이 버튼으로 똑같이 쓸 수 있어요.</p>
+    <a class="btn line" id="andWeb" href="../upload.html">지금은 설치 없이 바로 쓰기</a>
+    <p class="small" id="andNote">앱이 나오기 전에도 이 버튼으로 똑같이 쓸 수 있어요.</p>
   </div>
 
   <!-- PC -->
   <div class="box" id="pc" hidden>
     <b>폰 카메라로 찍어 주세요</b>
+    <p class="small" style="margin-top:6px">아이폰·안드로이드 모두 됩니다</p>
     <img class="qr" src="qr.png" alt="찍올 앱 받기 QR 코드" width="200" height="200">
     <a class="btn line" href="../pc.html">PC에서 사진 받으러 가기</a>
   </div>
@@ -64,7 +65,7 @@
   // 아이폰: 앱스토어 주소를 알게 되면 아래 따옴표 안에 넣습니다. 비어 있으면 앱스토어 검색으로 보냅니다.
   var APP_STORE = "https://apps.apple.com/kr/app/%EC%B0%8D%EC%98%AC-%ED%8F%B0-%EC%82%AC%EC%A7%84-pc%EB%A1%9C-%EB%B0%94%EB%A1%9C-%EB%B0%9B%EA%B8%B0/id6840508079";
   // 안드로이드: 정식 출시되면 true 로 바꿉니다.
-  var PLAY_OPEN = false;
+  var PLAY_OPEN = true;
   var PLAY_STORE = "https://play.google.com/store/apps/details?id=kr.jjikol.app";
 
   var ua = navigator.userAgent || "";
@@ -82,6 +83,10 @@
     if (PLAY_OPEN) {
       document.getElementById("andTitle").textContent = "안드로이드용 앱이 나왔어요";
       var b = document.getElementById("andBtn"); b.hidden = false; b.href = PLAY_STORE;
+      document.getElementById("andWeb").hidden = true;
+      document.getElementById("andNote").hidden = true;
+      // 바로 플레이스토어로 넘어갑니다
+      location.replace(PLAY_STORE);
     }
   } else {
     show("pc");
