@@ -60,24 +60,31 @@
   </ul>
   <p class="small"><a href="../index.html" style="color:inherit">찍올 홈페이지</a></p>
 </div>
+<script src="../config.js?v=9"></script>
+<script src="../analytics.js?v=1"></script>
 <script>
   // ── 스토어 주소 ──────────────────────────
   // 아이폰: 앱스토어 주소를 알게 되면 아래 따옴표 안에 넣습니다. 비어 있으면 앱스토어 검색으로 보냅니다.
   var APP_STORE = "https://apps.apple.com/kr/app/%EC%B0%8D%EC%98%AC-%ED%8F%B0-%EC%82%AC%EC%A7%84-pc%EB%A1%9C-%EB%B0%94%EB%A1%9C-%EB%B0%9B%EA%B8%B0/id6840508079";
-  // 안드로이드: 정식 출시되면 true 로 바꿉니다.
-  var PLAY_OPEN = false;
+  // 안드로이드: 플레이스토어에 공개되었으면 true. (공개 전이면 false 로 두면 "곧 나와요"가 보입니다)
+  var PLAY_OPEN = true;
   var PLAY_STORE = "https://play.google.com/store/apps/details?id=kr.jjikol.app";
 
   var ua = navigator.userAgent || "";
   var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var isAndroid = /Android/.test(ua);
   var show = function (id) { document.getElementById(id).hidden = false; };
+  // 스토어로 넘어가기 전에 "앱 받기로 이동"을 한 번 기록합니다. (집계가 꺼져 있으면 바로 넘어감)
+  var goStore = function (url, platform) {
+    var track = window.trackEvent || function (n, p, done) { done(); };
+    track("store_redirect", { platform: platform }, function () { location.replace(url); });
+  };
 
   if (isIOS) {
     show("ios");
     document.getElementById("iosBtn").href = APP_STORE || "https://apps.apple.com/kr/search?term=" + encodeURIComponent("찍올");
     // 주소가 정해져 있으면 바로 앱스토어로 넘어갑니다
-    if (APP_STORE) location.replace(APP_STORE);
+    if (APP_STORE) goStore(APP_STORE, "ios");
   } else if (isAndroid) {
     show("android");
     if (PLAY_OPEN) {
@@ -86,7 +93,7 @@
       document.getElementById("andWeb").hidden = true;
       document.getElementById("andNote").hidden = true;
       // 바로 플레이스토어로 넘어갑니다
-      location.replace(PLAY_STORE);
+      goStore(PLAY_STORE, "android");
     }
   } else {
     show("pc");

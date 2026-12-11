@@ -6,6 +6,8 @@
 window.APP = {
   name: "찍올",
   maxPhotos: 100,          // 한 번에 올릴 수 있는 최대 장수
+  // 방문자 집계: Google 애널리틱스 측정 ID (G-로 시작). 비워 두면 집계하지 않습니다.
+  gaId: "",
   firebase: {
     apiKey: "AIzaSyD6RYhfF9PAToTmoxkQLSxUAXeCQDTY6nA",
     authDomain: "upload-business-photo.firebaseapp.com",
