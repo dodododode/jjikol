@@ -185,25 +185,11 @@ header.top nav{display:flex; gap:18px}
 @media (prefers-reduced-motion:reduce){ .bar i,.toast,.toast.on,.overlay.out,.overlay.out .dialog{transition:none} .overlay,.overlay .dialog,.tile{animation:none} .spin{animation-duration:2s} }
 
 /* ── 동영상 (v52) ── */
-.pick.video{font-family:inherit}
-.has-items .choose:has(.video:not([hidden])){grid-template-columns:repeat(3,1fr)}
-.has-items .choose:has(.video:not([hidden])) .pick{flex-direction:column; gap:4px; padding:8px 4px; min-height:64px}
-.has-items .choose:has(.video:not([hidden])) .pick b{font-size:14px}
-.choose:has(.video:not([hidden])){gap:clamp(12px,3vh,26px)}
-.choose:has(.video:not([hidden]))::before{margin-bottom:calc(-1 * clamp(12px,3vh,26px))}
-.choose:has(.video:not([hidden]))::after{margin-top:calc(-1 * clamp(12px,3vh,26px))}
-.has-items .choose:has(.video:not([hidden])){gap:8px}
-label.btn{cursor:pointer}
-.videos{display:grid; gap:10px}
-.video-row{border:1.5px solid var(--line); border-radius:12px; padding:10px 12px}
-.video-row .nm{font-size:15px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.video-row .st{font-size:13px; color:var(--sub); margin:2px 0 8px; font-variant-numeric:tabular-nums}
-.video-row.fail .st{color:var(--bad); font-weight:700}
-.video-row.done .st{color:var(--ok); font-weight:700}
-.video-row .row{display:flex; align-items:flex-start; gap:8px}
-.video-row .row > div{flex:1; min-width:0}
-.video-row .linkbtn{flex:none; min-height:44px; padding:0 6px; margin:-4px -4px 0 0}
-.videolinks{margin:4px 0 -8px; text-align:center}
+.pick span{font-size:14px; font-weight:600; opacity:.8; word-break:keep-all; text-align:center}
+.has-items .pick span{display:none}
+.tile .film{position:absolute; left:50%; top:44%; width:38px; height:38px; transform:translate(-50%,-50%); padding:8px; border-radius:50%; background:rgba(19,26,43,.72); fill:none; stroke:var(--yellow); stroke-width:4; stroke-linejoin:round; box-sizing:border-box}
+.tile.locked .state{background:var(--yellow); color:var(--ink); font-size:12px; letter-spacing:-.03em}
+.tile.locked img{opacity:.6}
 .dialog.news{text-align:left; max-height:calc(100dvh - 40px); overflow:auto}
 .dialog.news > b{letter-spacing:-.02em; line-height:1.35; word-break:keep-all}
 .dialog.news .tag{display:inline-block; background:var(--yellow); color:var(--ink); font-size:13px; font-weight:800; border-radius:8px; padding:3px 9px; margin-bottom:10px}

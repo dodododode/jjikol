@@ -4,6 +4,7 @@ import { getStorage, ref, uploadBytesResumable, uploadBytes, deleteObject }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
 import { ask, notify } from "./ui.js?v=52";
+import { video } from "./video.js?v=52";
 
 const APP = window.APP;
 const $ = (id) => document.getElementById(id);
@@ -42,7 +43,6 @@ let code = loadCode();
 const pretty = (c) => c.slice(0, 4) + "-" + c.slice(4);
 function showCode() { $("code").textContent = pretty(code); $("doneCode").textContent = pretty(code); }
 showCode();
-window.JJ = { code: () => code, pretty, toast, hold }; // 동영상 화면(video.js)이 함께 씁니다
 $("pcUrl").textContent = new URL("./", location.href).href.replace(/^https?:\/\//, "");
 
 // 코드 복사
@@ -74,24 +74,38 @@ $("newCode").addEventListener("click", async (e) => {
 const items = [];
 let seq = 0;
 const grid = $("grid");
+const isFilm = (it) => it.kind === "video";
+const locked = (it) => isFilm(it) && it.state === "ready" && !video.owned(); // 결제 전의 동영상: 목록에는 있지만 올라가지 않습니다
+// "3장"(사진만) 또는 "4개"(동영상이 섞였을 때)
+const amount = (n, list = items) => n + (list.some(isFilm) ? "개" : "장");
 
 function addFiles(fileList) {
   const files = Array.from(fileList || []);
   if (!files.length) return;
+  const refused = [];
   const room = APP.maxPhotos - items.filter((i) => i.state !== "done").length;
-  if (files.length > room) notify(`한 번에 ${APP.maxPhotos}장까지 올릴 수 있습니다. 앞에서부터 ${Math.max(room, 0)}장만 추가합니다.`);
+  if (files.length > room) refused.push(`한 번에 ${APP.maxPhotos}장까지 올릴 수 있습니다. 앞에서부터 ${Math.max(room, 0)}장만 추가합니다.`);
   files.slice(0, Math.max(room, 0)).forEach((file) => {
-    const it = { id: ++seq, file, state: "ready", pct: 0, err: "" };
+    const kind = video.enabled && video.typeOf(file) ? "video" : "photo";
+    if (kind === "video") {
+      const why = video.refuse(file);
+      if (why) { refused.push(why); return; }
+    }
+    const it = { id: ++seq, kind, file, state: "ready", pct: 0, err: "" };
     it.el = makeTile(it);
     grid.appendChild(it.el);
     items.push(it);
     thumbQueue.push(it);
   });
-  $("queuePanel").hidden = false;
+  if (refused.length) notify(refused.join("\n"));
   $("doneBox").hidden = true; $("doneBox").classList.remove("out");
   runThumbs();
   refresh();
+  // 결제하지 않은 분이 동영상을 골랐을 때만 결제 안내를 띄웁니다. 닫아도 사진은 그대로 올릴 수 있습니다.
+  if (!refused.length && items.some(locked)) video.askBuy();
 }
+// 결제하거나 환불되면 동영상 칸의 자물쇠를 바로 바꿉니다
+video.onChange = () => refresh();
 $("fileInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
 $("camInput").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
 
@@ -103,16 +117,23 @@ function makeTile(it) {
   el.style.animationDelay = Math.min(tileSeq++, 10) * 35 + "ms";
   clearTimeout(tileSeqTimer); tileSeqTimer = setTimeout(() => { tileSeq = 0; }, 60);
   el.innerHTML = '<img alt=""><span class="num"></span><button class="x" type="button" aria-label="빼기">×</button><i class="fill"></i><span class="state"></span>';
-  el.querySelector(".x").addEventListener("click", (e) => {
+  if (isFilm(it)) el.insertAdjacentHTML("beforeend", '<svg class="film" viewBox="0 0 48 48" aria-label="동영상"><rect x="4" y="12" width="28" height="24" rx="6"/><path d="M32 21l12-7v20l-12-7"/></svg>');
+  el.querySelector(".x").addEventListener("click", async (e) => {
     e.stopPropagation();
-    if (it.state !== "ready") return;
+    if (isFilm(it) && it.state === "up") { // 큰 동영상은 올리다가 멈출 수 있습니다
+      if (!(await ask({ title: "이 동영상을 멈출까요?", msg: "여기까지 올린 부분은 지워집니다.", ok: "멈추기", cancel: "계속 올리기", danger: true }))) return;
+      if (it.state !== "up") return; // 묻는 사이에 끝났으면 그대로 둡니다
+      it.gone = true;
+      if (it.stop) it.stop();
+    } else if (it.state !== "ready") return;
     items.splice(items.indexOf(it), 1);
     el.remove();
     refresh();
   });
   el.addEventListener("click", () => {
     if (it.state === "fail") { it.state = "wait"; refresh(); pump(); }
-    else if (it.state === "ready") openEditor(it);
+    else if (locked(it)) video.askBuy();
+    else if (it.state === "ready" && !isFilm(it)) openEditor(it);
   });
   return el;
 }
@@ -126,6 +147,11 @@ async function runThumbs() {
   while (thumbQueue.length) {
     const it = thumbQueue.shift();
     const img = it.el.querySelector("img");
+    if (isFilm(it)) {
+      const pic = await video.firstFrame(it.file);
+      if (pic) img.src = pic; else img.hidden = true;
+      continue;
+    }
     try {
       const bmp = await createImageBitmap(it.file, { resizeWidth: 240, resizeQuality: "low" });
       const c = document.createElement("canvas");
@@ -362,8 +388,11 @@ function paint(it) {
   const el = it.el;
   el.className = "tile " + it.state;
   el.querySelector(".num").textContent = items.indexOf(it) + 1;
-  el.querySelector(".x").hidden = it.state !== "ready";
-  el.querySelector(".state").textContent = it.state === "up" ? Math.round(it.pct) + "%" : LABEL[it.state];
+  el.querySelector(".x").hidden = !(it.state === "ready" || (isFilm(it) && it.state === "up"));
+  el.classList.toggle("locked", locked(it));
+  el.querySelector(".state").textContent = it.state === "up" ? Math.floor(it.pct) + "%"
+    : locked(it) ? "결제하면 올라가요"
+    : isFilm(it) && it.state === "ready" ? video.size(it.file.size) : LABEL[it.state];
   el.querySelector(".fill").style.width = it.state === "up" ? it.pct + "%" : "0";
   let badge = el.querySelector(".mask");
   if (it.masked && !badge) { badge = document.createElement("span"); badge.className = "mask"; badge.textContent = "마스킹"; el.appendChild(badge); }
@@ -372,23 +401,28 @@ function paint(it) {
 function refresh() {
   items.forEach(paint);
   const n = (s) => items.filter((i) => i.state === s).length;
-  const total = items.length, done = n("done"), fail = n("fail"), ready = n("ready"), busy = n("up") + n("wait");
-  $("sumMain").textContent = `${total}장 중 ${done}장 완료`;
-  $("sumSub").textContent = [busy ? `올리는 중 ${busy}` : "", fail ? `실패 ${fail}` : "", ready ? `올리기 전 ${ready}` : ""].filter(Boolean).join(" · ");
+  const lock = items.filter(locked).length;
+  const total = items.length, done = n("done"), fail = n("fail"), ready = n("ready") - lock, busy = n("up") + n("wait");
+  $("sumMain").textContent = `${amount(total)} 중 ${amount(done)} 완료`;
+  $("sumSub").textContent = [lock ? `결제 전 동영상 ${lock}` : "", busy ? `올리는 중 ${busy}` : "", fail ? `실패 ${fail}` : "", ready ? `올리기 전 ${ready}` : ""].filter(Boolean).join(" · ");
   const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
-  setBar(total ? sumPct / total : 0);
-  hold("photo", busy > 0, total > 0);
+  setBar(total - lock ? sumPct / (total - lock) : 0);
+  keepAwake(busy > 0); // 올리는 동안 화면이 꺼지지 않게
+  // 사진을 골라 둔 동안에는 앱의 "당겨서 새로고침"을 꺼서, 실수로 사진이 사라지지 않게 합니다
+  try { if (window.JjikolApp && window.JjikolApp.setRefreshable) window.JjikolApp.setRefreshable(total === 0); } catch (e) {}
   // 상황에 맞는 안내만 보여 줍니다
-  $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요." : ready > 0 ? "사진을 누르면 마스킹할 수 있습니다." : "";
-  $("hintLine").hidden = !(busy > 0 || ready > 0);
+  $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요. 다른 앱으로 가면 멈출 수 있습니다."
+    : items.some((i) => i.state === "ready" && !isFilm(i)) ? "사진을 누르면 마스킹할 수 있습니다." : "";
+  $("hintLine").hidden = !$("hintLine").textContent;
 
   const ub = $("uploadBtn");
-  ub.disabled = !ready || !configured;
+  ub.disabled = !(ready || (lock && !busy)) || !configured;
   ub.classList.toggle("loading", busy > 0 && !ready); // 올리는 중: 빙글빙글 표시
   if (busy > 0 && !ready) ub.innerHTML = '<i class="spin" aria-hidden="true"></i>올리는 중…';
-  else ub.textContent = ready ? `${ready}장 올리기` : "올리기";
+  else if (ready) ub.textContent = lock ? `동영상 빼고 ${ready}장 올리기` : `${amount(ready)} 올리기`;
+  else ub.textContent = lock ? "결제하고 동영상 올리기" : "올리기";
   $("retryBtn").hidden = !fail || busy > 0;
-  $("retryBtn").textContent = `실패한 ${fail}장 다시 올리기`;
+  $("retryBtn").textContent = `실패한 ${amount(fail)} 다시 올리기`;
   $("queuePanel").hidden = total === 0;
   document.body.classList.toggle("has-items", total > 0); // 사진이 있으면 선택 버튼을 작게
 
@@ -397,8 +431,9 @@ function refresh() {
   if (finished && done > 0 && !announced) {
     announced = true;
     $("doneTitle").textContent = fail
-      ? `${done}장 올렸고 ${fail}장은 실패했습니다. 확인을 누른 뒤 빨간 사진을 눌러 다시 올리세요.`
-      : `${done}장 모두 올렸습니다.`;
+      ? `${amount(done)} 올렸고, ${amount(fail)} 실패했습니다. 확인을 누른 뒤 빨간 칸을 눌러 다시 올리세요.`
+      : lock ? `${amount(done, items.filter((i) => i.state === "done"))} 올렸습니다. 동영상 ${lock}개는 결제 전이라 남겨 두었습니다.`
+      : `${amount(done)} 모두 올렸습니다.`;
     $("doneIcon").textContent = fail ? "!" : "✓";
     $("doneIcon").className = fail ? "check warn" : "check";
     $("doneBox").hidden = false;
@@ -410,14 +445,6 @@ function refresh() {
 }
 
 // 올리는 동안 화면 꺼짐 방지. 앱에서는 앱에 알리고, 브라우저에서는 브라우저 기능을 씁니다.
-// 사진과 동영상 중 하나라도 올리는 중이면 화면을 켜 두고, 골라 둔 것이 있으면 앱의 "당겨서 새로고침"을 꺼 둡니다.
-const holds = {};
-function hold(who, uploading, picked) {
-  holds[who] = { uploading, picked };
-  const all = Object.values(holds);
-  keepAwake(all.some((h) => h.uploading));
-  try { if (window.JjikolApp && window.JjikolApp.setRefreshable) window.JjikolApp.setRefreshable(!all.some((h) => h.picked)); } catch (e) {}
-}
 let awake = false, wakeLock = null;
 function keepAwake(on) {
   if (on === awake) return;
@@ -451,7 +478,9 @@ const safeName = (n) => (n || "photo.jpg").replace(/[^\w.\-가-힣]/g, "_").slic
 function pump() {
   if (items.some((i) => i.state === "wait")) announced = false;
   while (running < MAX_PARALLEL) {
-    const it = items.find((i) => i.state === "wait");
+    // 동영상은 하나가 여러 조각으로 동시에 올라가므로, 한 번에 하나씩만 올립니다
+    const film = items.some((i) => isFilm(i) && i.state === "up");
+    const it = items.find((i) => i.state === "wait" && !(film && isFilm(i)));
     if (!it) break;
     runOne(it);
   }
@@ -461,13 +490,15 @@ async function runOne(it) {
   it.state = "up"; it.pct = 0; it.err = "";
   paint(it);
   try {
-    await uploadWithRetry(it);
+    if (isFilm(it)) await video.upload(it, code, () => { paint(it); refreshBar(); });
+    else await uploadWithRetry(it);
     it.state = "done";
     setTimeout(() => it.el.classList.add("gone"), 600);
     setTimeout(() => it.el.remove(), 1000);
   } catch (e) {
     it.state = "fail";
-    it.err = explain(e);
+    it.err = isFilm(it) ? video.explain(e) : explain(e);
+    if (isFilm(it) && !it.gone) notify(it.err, "동영상을 올리지 못했어요");
   }
   running--;
   refresh();
@@ -529,7 +560,8 @@ function refreshBar() { // 진행 막대만 가볍게 갱신
   barTimer = setTimeout(() => {
     barTimer = 0;
     const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
-    setBar(items.length ? sumPct / items.length : 0);
+    const n = items.filter((i) => !locked(i)).length;
+    setBar(n ? sumPct / n : 0);
   }, 150);
 }
 function explain(e) {
@@ -543,7 +575,8 @@ function explain(e) {
 }
 
 $("uploadBtn").addEventListener("click", () => {
-  items.forEach((i) => { if (i.state === "ready") i.state = "wait"; });
+  if (items.some(locked) && items.every((i) => locked(i) || i.state === "done")) { video.askBuy(); return; }
+  items.forEach((i) => { if (i.state === "ready" && !locked(i)) i.state = "wait"; });
   refresh(); pump();
 });
 $("retryBtn").addEventListener("click", () => {

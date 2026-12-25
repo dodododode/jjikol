@@ -31,16 +31,12 @@
     <label for="fileInput" class="pick main">
       <svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="11" width="34" height="28" rx="6"/><path d="M11 5h26a6 6 0 0 1 6 6v20"/><circle cx="15" cy="21" r="3"/><path d="M5 33l9-8 8 6 6-5 11 9"/></svg>
       <b>사진 보관함</b>
+      <span id="pickSub" hidden></span>
     </label>
     <label for="camInput" class="pick">
       <svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 16a5 5 0 0 1 5-5h4l3-5h12l3 5h4a5 5 0 0 1 5 5v18a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z"/><circle cx="24" cy="25" r="8"/></svg>
       <b>사진 촬영</b>
     </label>
-    <!-- 동영상: 결제 기능이 들어 있는 새 앱에서만 보입니다 (video.js) -->
-    <button class="pick video" id="videoBtn" type="button" hidden>
-      <svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="12" width="28" height="24" rx="6"/><path d="M32 21l12-7v20l-12-7"/></svg>
-      <b>동영상</b>
-    </button>
     <!-- label for 방식만 사용. 자바스크립트로 click()을 호출하지 않습니다. -->
     <input id="camInput" class="file-hidden" type="file" accept="image/*" capture="environment">
     <input id="fileInput" class="file-hidden" type="file" accept="image/*" multiple>
@@ -60,18 +56,8 @@
     </div>
   </section>
 
-  <section class="panel" id="videoPanel" hidden>
-    <div class="summary"><b>동영상</b><span class="muted">1개 1GB · 하루 5GB까지</span></div>
-    <div class="videos" id="videos"></div>
-    <p class="muted" id="videoHint" hidden style="margin:10px 0 0">올리는 동안에는 이 화면을 켜 두세요. 다른 앱으로 가면 멈출 수 있습니다.</p>
-    <!-- 결제한 사람만 여기까지 옵니다 -->
-    <label for="videoInput" class="btn ghost" style="margin-top:14px">동영상 고르기</label>
-    <input id="videoInput" class="file-hidden" type="file" accept="video/*" multiple>
-    <p class="videolinks"><button class="linkbtn" id="videoHelp" type="button">결제·환불 도움말</button></p>
-  </section>
-
   <p class="muted" style="margin-top:18px; text-align:center">개인정보나 민감한 내용이 없는지 확인하고 올려 주세요.</p>
-  <p class="footlinks"><a href="index.html?home=1">홈페이지 보기</a><a href="privacy.html">개인정보처리방침</a><a href="#" id="newCode">코드 바꾸기</a><span>버전 26</span></p>
+  <p class="footlinks"><a href="index.html?home=1">홈페이지 보기</a><a href="privacy.html">개인정보처리방침</a><a href="#" id="newCode">코드 바꾸기</a><a href="#" id="videoHelp" hidden>결제·환불 도움말</a><span>버전 26</span></p>
 </div>
 
 <!-- 가리기 화면 -->
@@ -103,7 +89,7 @@
     <span class="tag">업데이트 소식</span>
     <b id="newsTitle">이제 동영상도<br>PC로 보낼 수 있어요</b>
     <ul>
-      <li>폰에서 동영상을 고르고 PC에서 코드로 받아요</li>
+      <li>사진 보관함에서 사진과 함께 골라 한 번에 올려요</li>
       <li>1개 1GB, 하루 5GB까지 보낼 수 있어요</li>
       <li>한 번만 결제하면 계속 쓸 수 있어요</li>
     </ul>
@@ -116,9 +102,10 @@
 <!-- 동영상 결제 -->
 <div class="overlay" id="buyBox" hidden>
   <div class="dialog news" role="dialog" aria-modal="true" aria-labelledby="buyTitle">
-    <b id="buyTitle">동영상 올리기</b>
+    <b id="buyTitle">동영상은 한 번 결제가 필요해요</b>
     <ul>
       <li>한 번만 결제하면 계속 쓸 수 있어요 (구독 아님)</li>
+      <li>사진은 결제하지 않아도 그대로 올릴 수 있어요</li>
       <li>1개 1GB, 하루 5GB까지</li>
       <li>PC에서 받으면 바로, 안 받아도 하루 뒤 서버에서 지워져요</li>
       <li>아이폰과 안드로이드는 따로 결제해야 해요</li>
@@ -167,7 +154,6 @@
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
 <script type="module" src="app.js?v=52"></script>
-<script type="module" src="video.js?v=52"></script>
 <!-- 짧은 안내 문구(토스트) -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
