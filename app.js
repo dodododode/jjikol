@@ -79,16 +79,19 @@ const locked = (it) => isFilm(it) && it.state === "ready" && !video.owned(); // 
 // "3장"(사진만) 또는 "4개"(동영상이 섞였을 때)
 const amount = (n, list = items) => n + (list.some(isFilm) ? "개" : "장");
 
-function addFiles(fileList) {
-  const files = Array.from(fileList || []);
+async function addFiles(fileList) {
+  const files = Array.from(fileList || []); // 고르기 칸을 비우기 전에 먼저 옮겨 담습니다
   if (!files.length) return;
+  const films = await Promise.all(files.map(video.looksLikeFilm));
   const refused = [];
   const room = APP.maxPhotos - items.filter((i) => i.state !== "done").length;
   if (files.length > room) refused.push(`한 번에 ${APP.maxPhotos}장까지 올릴 수 있습니다. 앞에서부터 ${Math.max(room, 0)}장만 추가합니다.`);
-  files.slice(0, Math.max(room, 0)).forEach((file) => {
-    const kind = video.enabled && video.typeOf(file) ? "video" : "photo";
+  files.slice(0, Math.max(room, 0)).forEach((file, i) => {
+    // 동영상은 무료인 사진 길로는 절대 보내지 않습니다
+    const kind = films[i] || video.typeOf(file) ? "video" : "photo";
     if (kind === "video") {
-      const why = video.refuse(file);
+      const why = !video.enabled ? `${file.name}: 동영상은 여기서 올릴 수 없습니다.`
+        : video.typeOf(file) ? video.refuse(file) : `${file.name}: 올릴 수 없는 동영상 형식입니다.`;
       if (why) { refused.push(why); return; }
     }
     const it = { id: ++seq, kind, file, state: "ready", pct: 0, err: "" };
@@ -490,6 +493,7 @@ async function runOne(it) {
   it.state = "up"; it.pct = 0; it.err = "";
   paint(it);
   try {
+    if (isFilm(it) && !video.owned()) throw Object.assign(new Error("not-purchased"), { code: "not-purchased" });
     if (isFilm(it)) await video.upload(it, code, () => { paint(it); refreshBar(); });
     else await uploadWithRetry(it);
     it.state = "done";
@@ -521,6 +525,7 @@ async function uploadPreview(file, objectName) {
 }
 async function uploadWithRetry(it) {
   let lastErr;
+  if (isFilm(it)) throw new Error("not-photo"); // 혹시라도 동영상이 여기로 오면 멈춥니다
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     try {
       if (!it.file.size) throw new Error("empty-file");

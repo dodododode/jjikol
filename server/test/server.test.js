@@ -145,3 +145,46 @@ test("하루가 지나면 지워진다", async () => {
   await mod.cleanUp({ BUCKET }, Date.now() + 23 * 3600e3); assert.equal(await count(), 1);
   await mod.cleanUp({ BUCKET }, Date.now() + 25 * 3600e3); assert.equal(await count(), 0);
 });
+
+test("결제하지 않으면 어떤 길로도 동영상이 저장되지 않는다", async () => {
+  const BUCKET = await mf.getR2Bucket("BUCKET");
+  const all = async () => (await BUCKET.list({ limit: 1000 })).objects.map((o) => o.key).sort().join();
+  const before = await all();
+  const paid = await (await start(ios({ originalTransactionId: "victim" }), { size: 100 })).json();
+  const ledgerOnly = await all(); // 결제한 사람의 장부만 늘어남
+  const good = ios({}), g = play();
+  const proofs = [undefined, null, "", "true", true, 1, [], {}, { owned: true }, { platform: "ios" }, { platform: "android" }, { platform: "web", jws: good.jws },
+    { platform: "ios", jws: "" }, { platform: "ios", jws: good.jws + "A" }, { platform: "ios", jws: good.jws.slice(0, -4) },
+    { platform: "ios", jws: Buffer.from('{"alg":"none"}').toString("base64url") + "." + good.jws.split(".")[1] + "." },
+    { platform: "ios", jws: u({ alg: "HS256", x5c: chain.x5c }) + "." + good.jws.split(".")[1] + "." + good.jws.split(".")[2] },
+    { platform: "ios", jws: u({ alg: "ES256", x5c: [] }) + "." + good.jws.split(".")[1] + "." + good.jws.split(".")[2] },
+    { platform: "android", data: g.data }, { platform: "android", data: g.data, signature: "" }, { platform: "android", data: g.data + " ", signature: g.signature },
+    { platform: "android", data: JSON.parse(g.data), signature: g.signature }, ios({ revocationDate: 1 }), play({ purchaseState: 4 })];
+  for (const [i, p] of proofs.entries())
+    for (const over of [{}, { type: "video/quicktime" }, { size: 1 }, { size: 1024 * MB }]) assert.equal((await start(p, over)).status, 402, `증명 ${i}`);
+  // 허가증 없이, 또는 지어낸 허가증으로 바로 조각을 보내기
+  const fake = u({ key: `v/${CODE}/1766600000000_aaaaaaaaaaaa`, id: "x", up: "x", size: 100, ledger: "q/x", exp: Date.now() + 1e9 });
+  const [body, sig] = paid.token.split(".");
+  const bigger = u({ ...JSON.parse(Buffer.from(body, "base64url")), size: 9 * MB });
+  for (const t of [undefined, "", ".", "a.b", fake, fake + ".", fake + "." + sig, bigger + "." + sig, body, body + "." + sig.slice(1)]) {
+    const h = t === undefined ? {} : { "x-upload-token": t };
+    assert.equal((await call("PUT", "/upload/part?n=1", new Uint8Array(100), h)).status, 403);
+    assert.equal((await call("POST", "/upload/finish", { token: t, parts: [] })).status, 403);
+    assert.equal((await call("POST", "/upload/abort", { token: t })).status, 403);
+  }
+  // 정해진 길이 아닌 곳으로 보내기
+  for (const [m, path] of [["PUT", `/file?code=${CODE}&id=1766600000000_aaaaaaaaaaaa`], ["POST", "/file"], ["PUT", "/upload/start"], ["POST", "/upload/part?n=1"], ["PUT", `/v/${CODE}/x`], ["PUT", "/list"], ["POST", "/"]])
+    assert.equal((await call(m, path, new Uint8Array(100))).status, 404);
+  assert.equal(await all(), ledgerOnly);
+  assert.ok(!(await all()).replace(before, "").includes("v/"));
+});
+
+test("서버 설정이 빠져 있으면 열리지 않고 닫힌다", async () => {
+  const bare = new Miniflare({ modules: true, scriptPath: f("w.mjs"), modulesRoot: dir, compatibilityDate: "2026-08-01", compatibilityFlags: ["nodejs_compat"], r2Buckets: ["BUCKET"], bindings: { ALLOWED_ORIGINS: ORIGIN, GOOGLE_PLAY_PUBLIC_KEY: "" } });
+  const b = String(await bare.ready).replace(/\/$/, "");
+  const go = (proof) => fetch(b + "/upload/start", { method: "POST", body: JSON.stringify({ code: CODE, name: "a.mp4", size: 100, type: "video/mp4", proof }) });
+  assert.equal((await go(play())).status, 402);  // 구글 공개 키가 없으면 안드로이드 구매를 믿지 않음
+  assert.equal((await go(ios())).status, 402);   // 진짜 애플 인증서가 아니면 거절 (시험용 지문이 없을 때)
+  assert.equal((await fetch(b + "/upload/part?n=1", { method: "PUT", body: new Uint8Array(9), headers: { "x-upload-token": "a.b" } })).status, 500); // 비밀 값이 없으면 아무 허가증도 안 받음
+  await bare.dispose();
+});

@@ -19,7 +19,7 @@ export const video = {
   owned: () => owned,
   onChange: () => {},   // 결제 상태가 바뀌면 부릅니다 (app.js가 채움)
   askBuy: () => {},
-  typeOf, refuse, size, firstFrame, upload, explain
+  typeOf, looksLikeFilm, refuse, size, firstFrame, upload, explain
 };
 
 // ── 파일 살피기 ─────────────────────────────
@@ -27,6 +27,20 @@ const TYPES = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", webm
 function typeOf(f) {
   if (/^video\/[\w.+-]+$/.test(f.type)) return f.type;
   return f.type ? "" : TYPES[(f.name.split(".").pop() || "").toLowerCase()] || "";
+}
+// 이름이나 종류 표시를 믿지 않고 파일 첫머리를 직접 봅니다. (이름만 .jpg로 바꾼 동영상도 잡아냅니다)
+async function looksLikeFilm(f) {
+  if (/^video\//.test(f.type)) return true;
+  let b;
+  try { b = new Uint8Array(await f.slice(0, 16).arrayBuffer()); } catch (e) { return false; }
+  const s = String.fromCharCode(...b);
+  if (s.slice(4, 8) === "ftyp") return !/^(heic|heix|heim|heis|hevc|hevx|mif1|msf1|avif|avis|jxl )/.test(s.slice(8, 12)); // mp4, mov, 3gp (아이폰 사진 HEIC은 제외)
+  if (/^(moov|mdat|wide|free|skip)$/.test(s.slice(4, 8))) return true;                 // 옛날 mov
+  if (s.startsWith("RIFF")) return s.slice(8, 12) === "AVI ";
+  return s.startsWith("\x1a\x45\xdf\xa3")                                              // webm, mkv
+    || s.startsWith("FLV") || s.startsWith("\x30\x26\xb2\x75")                        // flv, wmv
+    || s.startsWith("\x00\x00\x01\xba") || s.startsWith("\x00\x00\x01\xb3")          // mpg
+    || (b[0] === 0x47 && !s.startsWith("GIF")) || (b[4] === 0x47 && b[0] === 0);        // ts, mts
 }
 function size(b) { return b >= GB ? (b / GB).toFixed(2) + "GB" : Math.max(0.1, b / 1048576).toFixed(1) + "MB"; }
 function refuse(f) {
