@@ -6,6 +6,8 @@
 window.APP = {
   name: "찍올",
   maxPhotos: 100,          // 한 번에 올릴 수 있는 최대 장수
+  // 동영상 서버 주소. 비워 두면 동영상 기능 전체(버튼, 업데이트 소식, PC 목록)가 꺼집니다.
+  videoApi: "",
   firebase: {
     apiKey: "AIzaSyD6RYhfF9PAToTmoxkQLSxUAXeCQDTY6nA",
     authDomain: "upload-business-photo.firebaseapp.com",

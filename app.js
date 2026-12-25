@@ -3,7 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getStorage, ref, uploadBytesResumable, uploadBytes, deleteObject }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 
-import { ask, notify } from "./ui.js?v=51";
+import { ask, notify } from "./ui.js?v=52";
 
 const APP = window.APP;
 const $ = (id) => document.getElementById(id);
@@ -42,6 +42,7 @@ let code = loadCode();
 const pretty = (c) => c.slice(0, 4) + "-" + c.slice(4);
 function showCode() { $("code").textContent = pretty(code); $("doneCode").textContent = pretty(code); }
 showCode();
+window.JJ = { code: () => code, pretty, toast, hold }; // 동영상 화면(video.js)이 함께 씁니다
 $("pcUrl").textContent = new URL("./", location.href).href.replace(/^https?:\/\//, "");
 
 // 코드 복사
@@ -376,9 +377,7 @@ function refresh() {
   $("sumSub").textContent = [busy ? `올리는 중 ${busy}` : "", fail ? `실패 ${fail}` : "", ready ? `올리기 전 ${ready}` : ""].filter(Boolean).join(" · ");
   const sumPct = items.reduce((a, i) => a + (i.state === "done" ? 100 : i.state === "up" ? i.pct : 0), 0);
   setBar(total ? sumPct / total : 0);
-  keepAwake(busy > 0); // 올리는 동안 화면이 꺼지지 않게
-  // 사진을 골라 둔 동안에는 앱의 "당겨서 새로고침"을 꺼서, 실수로 사진이 사라지지 않게 합니다
-  try { if (window.JjikolApp && window.JjikolApp.setRefreshable) window.JjikolApp.setRefreshable(total === 0); } catch (e) {}
+  hold("photo", busy > 0, total > 0);
   // 상황에 맞는 안내만 보여 줍니다
   $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요." : ready > 0 ? "사진을 누르면 마스킹할 수 있습니다." : "";
   $("hintLine").hidden = !(busy > 0 || ready > 0);
@@ -411,6 +410,14 @@ function refresh() {
 }
 
 // 올리는 동안 화면 꺼짐 방지. 앱에서는 앱에 알리고, 브라우저에서는 브라우저 기능을 씁니다.
+// 사진과 동영상 중 하나라도 올리는 중이면 화면을 켜 두고, 골라 둔 것이 있으면 앱의 "당겨서 새로고침"을 꺼 둡니다.
+const holds = {};
+function hold(who, uploading, picked) {
+  holds[who] = { uploading, picked };
+  const all = Object.values(holds);
+  keepAwake(all.some((h) => h.uploading));
+  try { if (window.JjikolApp && window.JjikolApp.setRefreshable) window.JjikolApp.setRefreshable(!all.some((h) => h.picked)); } catch (e) {}
+}
 let awake = false, wakeLock = null;
 function keepAwake(on) {
   if (on === awake) return;

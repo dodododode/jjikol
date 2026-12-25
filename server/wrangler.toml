@@ -1,0 +1,20 @@
+# 찍올 동영상 서버 (Cloudflare Workers + R2)
+name = "jjikol-video"
+main = "src/index.js"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "jjikol-video"
+
+# 매시간 한 번, 하루 지난 동영상을 지웁니다
+[triggers]
+crons = ["17 * * * *"]
+
+[vars]
+ALLOWED_ORIGINS = "https://jjikol.kr,https://www.jjikol.kr"
+# Play Console > 찍올 > 수익 창출 설정 > 라이선스 에 나오는 공개 키 (비밀이 아닙니다)
+GOOGLE_PLAY_PUBLIC_KEY = ""
+
+# 비밀 값은 여기에 적지 않습니다. 한 번만 등록하세요:  npx wrangler secret put TOKEN_SECRET

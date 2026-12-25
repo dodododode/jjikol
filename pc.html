@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>사진 받기</title>
-  <link rel="stylesheet" href="style.css?v=51">
+  <link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
 <div class="wrap wide">
@@ -31,19 +31,20 @@
       <button class="btn small ghost" id="selAll" type="button">전체 선택</button>
       <button class="btn small go" id="dlZip" type="button">압축파일로 받기</button>
       <button class="btn small ghost" id="dlSel" type="button">하나씩 받기</button>
-      <button class="btn small danger" id="delSel" type="button">선택한 사진 지우기</button>
+      <button class="btn small danger" id="delSel" type="button">선택한 것 지우기</button>
       <button class="btn small ghost" id="reload" type="button">새로고침</button>
     </div>
     <p class="muted" id="hintSel" style="margin:-4px 0 12px">사진을 골라 누르면 고른 사진만, 아무것도 고르지 않으면 전체를 받습니다. 받은 사진은 서버에서 바로 지워집니다.</p>
+    <p class="muted" id="filmHint" hidden style="margin:-6px 0 12px">동영상은 용량이 커서 압축하지 않고 하나씩 저장됩니다. 다 받을 때까지 이 창을 열어 두세요.</p>
     <div class="notice bad" id="zipMsg" hidden></div>
     <div class="done-box" id="resultMsg" hidden style="margin-bottom:12px"></div>
     <div class="cards" id="cards"></div>
     <div class="empty" id="empty" hidden>올라온 사진이 없습니다. 폰에서 올린 뒤 새로고침을 눌러 주세요.<br>사진을 올렸는데도 안 보이면 코드가 맞는지 확인해 주세요.</div>
   </section>
-  <p class="muted" style="text-align:center; font-size:12px">버전 9</p>
+  <p class="muted" style="text-align:center; font-size:12px">버전 10</p>
 </div>
 
-<script src="config.js?v=28"></script>
+<script src="config.js?v=52"></script>
 <script>
   window.__booted = false;
   setTimeout(function () {
@@ -54,7 +55,7 @@
     }
   }, 8000);
 </script>
-<script type="module" src="pc.js?v=51"></script>
+<script type="module" src="pc.js?v=52"></script>
 <!-- 짧은 안내 문구(토스트) -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

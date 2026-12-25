@@ -3,7 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getStorage, ref, listAll, getMetadata, getDownloadURL, deleteObject, getBlob }
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
 import { makeZip } from "./zip.js";
-import { ask, notify } from "./ui.js?v=51";
+import { ask, notify } from "./ui.js?v=52";
 
 const APP = window.APP;
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,8 @@ if (!configured) {
 }
 
 let code = "";
-let photos = []; // { ref, name, size, time, url, el, checked, bad }
+const VIDEO_API = APP.videoApi || ""; // 동영상 서버. 비어 있으면 사진만 보여줍니다
+let photos = []; // { kind: "photo" | "video", ref, name, size, time, url, el, checked, bad }
 let busy = false;
 
 const clean = (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
@@ -67,21 +68,22 @@ async function load() {
   $("zipMsg").hidden = true;
   $("count").textContent = "불러오는 중…";
   try {
-    const res = await listAll(ref(storage, "u/" + code));
+    const [res, videos] = await Promise.all([listAll(ref(storage, "u/" + code)), listVideos()]);
     const previews = new Map(), originals = [];
     res.items.forEach((r) => (r.name.startsWith("_t_") ? previews.set(r.name, r) : originals.push(r)));
     // 파일 이름이 올린 시각으로 시작하므로, 이름 순서가 곧 올린 순서입니다. (최근 것이 앞)
     originals.sort((x, y) => (x.name < y.name ? 1 : -1));
     photos = originals.map((r) => {
       const key = "_t_" + r.name + ".jpg";
-      const p = { ref: r, preview: previews.get(key) || null, name: r.name, size: null, time: "", checked: false, bad: "" };
+      const p = { kind: "photo", ref: r, preview: previews.get(key) || null, name: r.name, size: null, time: "", checked: false, bad: "" };
       previews.delete(key);
       return p;
     });
     // 원본이 이미 지워진 미리보기는 정리합니다.
     previews.forEach((r) => deleteObject(r).catch(() => {}));
+    photos = videos.concat(photos);
     render();
-    photos.forEach((p) => {
+    photos.filter((p) => p.kind === "photo").forEach((p) => {
       p.meta = getMetadata(p.ref).then((m) => {
         p.size = Number(m.size); p.time = m.timeCreated;
         p.name = (m.customMetadata && m.customMetadata.originalName) || p.ref.name;
@@ -94,7 +96,45 @@ async function load() {
     $("count").textContent = "불러오지 못했습니다. (" + (e.code || e.message) + ")";
   }
 }
+// ── 동영상 (따로 둔 동영상 서버에서 옵니다) ─────────────
+let videoTrouble = false;
+async function listVideos() {
+  videoTrouble = false;
+  if (!VIDEO_API) return [];
+  try {
+    const res = await fetch(`${VIDEO_API}/list?code=${code}`);
+    if (!res.ok) throw new Error("list " + res.status);
+    const { items } = await res.json();
+    items.sort((a, b) => (a.id < b.id ? 1 : -1));
+    return items.map((v) => ({ kind: "video", code, id: v.id, name: v.name, size: v.size, time: v.time, checked: false, bad: "" }));
+  } catch (e) { // 동영상 서버가 안 돼도 사진은 받을 수 있게
+    console.error(e);
+    videoTrouble = true;
+    return [];
+  }
+}
+const videoUrl = (p) => `${VIDEO_API}/file?code=${p.code}&id=${p.id}`;
+// 큰 파일이라 조금씩 받아 모읍니다. 16MB마다 Blob으로 넘겨, 브라우저가 메모리 대신 디스크에 둘 수 있게 합니다.
+async function fetchVideo(p, onProgress) {
+  const res = await fetch(videoUrl(p));
+  if (!res.ok) throw new Error("video " + res.status);
+  const reader = res.body.getReader(), done = [];
+  let part = [], partSize = 0, total = 0;
+  for (;;) {
+    const { done: end, value } = await reader.read();
+    if (end) break;
+    part.push(value); partSize += value.length; total += value.length;
+    if (partSize >= 16 * 1048576) { done.push(new Blob(part)); part = []; partSize = 0; }
+    onProgress(total / p.size);
+  }
+  const blob = new Blob(done.concat(part), { type: "application/octet-stream" });
+  if (blob.size !== p.size) throw new Error("size-mismatch");
+  return blob;
+}
 function removeFromServer(p) {
+  if (p.kind === "video") {
+    return fetch(videoUrl(p), { method: "DELETE" }).then((r) => { if (!r.ok) throw new Error("delete " + r.status); });
+  }
   return deleteObject(p.ref).then(() => { if (p.preview) deleteObject(p.preview).catch(() => {}); });
 }
 
@@ -105,24 +145,29 @@ function paintInfo(p) {
   else if (p.size < 0) { mt.className = "mt"; mt.textContent = "정보를 불러오지 못했습니다"; }
   else { mt.className = "mt"; mt.textContent = fmtSize(p.size) + " · " + fmtTime(p.time); p.el.style.borderColor = ""; }
 }
+function showPicture(p, img) {
+  // 미리보기가 있으면 그것을, 없으면(예전에 올린 사진) 원본을 보여줍니다.
+  let usingPreview = !!p.preview;
+  const show = (r) => getDownloadURL(r).then((u) => { img.src = u; });
+  img.addEventListener("error", () => {
+    if (usingPreview) { usingPreview = false; show(p.ref).catch(() => {}); }
+    else if (!p.bad) { p.bad = "사진이 열리지 않음 · " + RETRY; paintInfo(p); }
+  });
+  show(p.preview || p.ref).catch(() => { if (usingPreview) { usingPreview = false; show(p.ref).catch(() => {}); } });
+}
 function render() {
   const cards = $("cards");
   cards.innerHTML = "";
   photos.forEach((p) => {
     const el = document.createElement("div");
     el.className = "card";
-    el.innerHTML = '<div class="pic"><img alt=""><input type="checkbox" aria-label="선택"></div>' +
+    const film = p.kind === "video";
+    el.innerHTML = `<div class="pic${film ? " film" : ""}">` + (film
+      ? '<svg viewBox="0 0 48 48" aria-label="동영상"><rect x="4" y="12" width="28" height="24" rx="6"/><path d="M32 21l12-7v20l-12-7"/></svg>'
+      : '<img alt="">') + '<input type="checkbox" aria-label="선택"></div>' +
       '<div class="info"><div class="nm"></div><div class="mt"></div></div><button type="button">받기</button>';
-    const img = el.querySelector("img");
-    // 미리보기가 있으면 그것을, 없으면(예전에 올린 사진) 원본을 보여줍니다.
-    let usingPreview = !!p.preview;
-    const show = (r) => getDownloadURL(r).then((u) => { img.src = u; });
-    img.addEventListener("error", () => {
-      if (usingPreview) { usingPreview = false; show(p.ref).catch(() => {}); }
-      else if (!p.bad) { p.bad = "사진이 열리지 않음 · " + RETRY; paintInfo(p); }
-    });
-    show(p.preview || p.ref).catch(() => { if (usingPreview) { usingPreview = false; show(p.ref).catch(() => {}); } });
-    el.querySelector(".nm").textContent = "";
+    if (!film) showPicture(p, el.querySelector("img"));
+    el.querySelector(".nm").textContent = film ? p.name : "";
     const box = el.querySelector("input");
     p.el = el;
     p.toggle = (v) => { p.checked = v; box.checked = v; el.classList.toggle("sel", v); updateBar(); };
@@ -136,12 +181,19 @@ function render() {
   updateBar();
 }
 
+// "사진 3장 · 동영상 1개"
+function howMany(list) {
+  const v = list.filter((p) => p.kind === "video").length, n = list.length - v;
+  return [n || !v ? `사진 ${n}장` : "", v ? `동영상 ${v}개` : ""].filter(Boolean).join(" · ");
+}
 function updateBar() {
   const n = photos.filter((p) => p.checked).length;
-  $("count").textContent = `사진 ${photos.length}장` + (n ? ` · ${n}장 선택` : "");
+  const films = photos.filter((p) => p.kind === "video").length;
+  $("count").textContent = howMany(photos) + (n ? ` · ${n}개 선택` : "") + (videoTrouble ? " (동영상 목록은 불러오지 못했습니다)" : "");
+  $("filmHint").hidden = films === 0;
   if (!busy) {
-    $("dlZip").textContent = n ? `${n}장 압축파일로 받기` : "전체 압축파일로 받기";
-    $("dlSel").textContent = n ? `${n}장 하나씩 받기` : "전체 하나씩 받기";
+    $("dlZip").textContent = n ? `${n}개 압축파일로 받기` : "전체 압축파일로 받기";
+    $("dlSel").textContent = n ? `${n}개 하나씩 받기` : "전체 하나씩 받기";
   }
   $("dlZip").disabled = busy || photos.length === 0;
   $("dlSel").disabled = busy || photos.length === 0;
@@ -152,6 +204,9 @@ $("selAll").addEventListener("click", () => {
   const all = photos.length > 0 && photos.every((p) => p.checked);
   photos.forEach((p) => p.toggle(!all));
 });
+
+// 받는 중에 창을 닫으면 큰 동영상을 처음부터 다시 받아야 하므로 한 번 묻습니다
+window.addEventListener("beforeunload", (e) => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
 
 // ── 받기 ──────────────────────────────────
 function uniqueName(name, used) {
@@ -195,23 +250,26 @@ async function receive(list, asZip) {
     const p = list[i];
     btn.textContent = `받는 중 ${i + 1} / ${list.length}`;
     try {
-      const blob = await fetchPhoto(p);
+      const film = p.kind === "video";
+      const blob = film
+        ? await fetchVideo(p, (k) => { btn.textContent = `받는 중 ${i + 1} / ${list.length} · ${Math.floor(k * 100)}%`; })
+        : await fetchPhoto(p);
       const name = uniqueName(p.name, used);
-      if (asZip) files.push({ name, data: new Uint8Array(await blob.arrayBuffer()), date: new Date(p.time) });
+      if (asZip && !film) files.push({ name, data: new Uint8Array(await blob.arrayBuffer()), date: new Date(p.time) });
       else { saveBlob(blob, name); await sleep(300); }
       good.push(p);
     } catch (e) {
       console.error(e);
-      p.bad = "받지 못함 · " + RETRY;
+      p.bad = p.kind === "video" ? "받지 못함 · 다시 받기를 눌러 주세요" : "받지 못함 · " + RETRY;
       paintInfo(p);
     }
   }
 
   let saved = true;
-  if (asZip && good.length) {
+  if (asZip && files.length) {
     try {
       const d = new Date(), p2 = (n) => String(n).padStart(2, "0");
-      saveBlob(makeZip(files), `${APP.name}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${good.length}장.zip`);
+      saveBlob(makeZip(files), `${APP.name}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${files.length}장.zip`);
     } catch (e) {
       console.error(e);
       saved = false;
@@ -220,9 +278,12 @@ async function receive(list, asZip) {
     }
   }
 
-  // 제대로 받은 사진만 서버에서 지웁니다.
+  // 압축파일을 못 만들었으면 사진은 남겨 두고, 따로 저장한 동영상만 정리합니다.
+  if (!saved) good.splice(0, good.length, ...good.filter((p) => p.kind === "video"));
+  // 제대로 받은 것만 서버에서 지웁니다.
+  const got = howMany(good) + (good.some((p) => p.kind === "video") ? "를" : "을");
   let removed = 0;
-  if (saved && good.length) {
+  if (good.length) {
     btn.textContent = "서버에서 지우는 중…";
     await Promise.all(good.map((p) => removeFromServer(p).then(() => {
       removed++;
@@ -233,12 +294,12 @@ async function receive(list, asZip) {
 
   const failed = list.length - good.length;
   if (saved) {
-    let msg = good.length ? `${good.length}장을 받았고 서버에서 지웠습니다.` : "";
-    if (good.length && removed < good.length) msg = `${good.length}장을 받았습니다. ${good.length - removed}장은 서버에서 지우지 못해 남아 있습니다.`;
-    if (failed) msg += ` ${failed}장은 받지 못해 남겨두었습니다. 빨간 표시가 된 사진을 ${RETRY}.`;
+    let msg = good.length ? `${got} 받았고 서버에서 지웠습니다.` : "";
+    if (good.length && removed < good.length) msg = `${got} 받았습니다. ${good.length - removed}개는 서버에서 지우지 못해 남아 있습니다.`;
+    if (failed) msg += ` ${failed}개는 받지 못해 남겨두었습니다. 빨간 표시가 된 것을 다시 받거나 ${RETRY}.`;
     $("resultMsg").textContent = msg.trim();
     $("resultMsg").hidden = false;
-    if (good.length) toast(`${good.length}장을 저장했어요`);
+    if (good.length) toast(`${good.length}개를 저장했어요`);
   }
   busy = false;
   $("empty").hidden = true;
@@ -255,10 +316,10 @@ $("dlSel").addEventListener("click", () => {
 });
 $("delSel").addEventListener("click", async () => {
   const sel = photos.filter((p) => p.checked);
-  if (!sel.length || !(await ask({ title: `선택한 ${sel.length}장을 지울까요?`, msg: "받지 않고 서버에서 지웁니다. 되돌릴 수 없습니다.", ok: "지우기", danger: true }))) return;
+  if (!sel.length || !(await ask({ title: `선택한 ${sel.length}개를 지울까요?`, msg: "받지 않고 서버에서 지웁니다. 되돌릴 수 없습니다.", ok: "지우기", danger: true }))) return;
   const failed = [];
   await Promise.all(sel.map((p) => removeFromServer(p).catch(() => failed.push(p))));
-  if (failed.length) await notify(`${failed.length}장은 지우지 못했습니다.`);
+  if (failed.length) await notify(`${failed.length}개는 지우지 못했습니다.`);
   load();
 });
 

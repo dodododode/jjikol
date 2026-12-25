@@ -183,3 +183,40 @@ header.top nav{display:flex; gap:18px}
 .tile{animation:tileIn .22s ease-out backwards}
 @keyframes tileIn{from{opacity:0; transform:translateY(6px) scale(.97)}}
 @media (prefers-reduced-motion:reduce){ .bar i,.toast,.toast.on,.overlay.out,.overlay.out .dialog{transition:none} .overlay,.overlay .dialog,.tile{animation:none} .spin{animation-duration:2s} }
+
+/* ── 동영상 (v52) ── */
+.pick.video{font-family:inherit}
+.has-items .choose:has(.video:not([hidden])){grid-template-columns:repeat(3,1fr)}
+.has-items .choose:has(.video:not([hidden])) .pick{flex-direction:column; gap:4px; padding:8px 4px; min-height:64px}
+.has-items .choose:has(.video:not([hidden])) .pick b{font-size:14px}
+.choose:has(.video:not([hidden])){gap:clamp(12px,3vh,26px)}
+.choose:has(.video:not([hidden]))::before{margin-bottom:calc(-1 * clamp(12px,3vh,26px))}
+.choose:has(.video:not([hidden]))::after{margin-top:calc(-1 * clamp(12px,3vh,26px))}
+.has-items .choose:has(.video:not([hidden])){gap:8px}
+label.btn{cursor:pointer}
+.videos{display:grid; gap:10px}
+.video-row{border:1.5px solid var(--line); border-radius:12px; padding:10px 12px}
+.video-row .nm{font-size:15px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.video-row .st{font-size:13px; color:var(--sub); margin:2px 0 8px; font-variant-numeric:tabular-nums}
+.video-row.fail .st{color:var(--bad); font-weight:700}
+.video-row.done .st{color:var(--ok); font-weight:700}
+.video-row .row{display:flex; align-items:flex-start; gap:8px}
+.video-row .row > div{flex:1; min-width:0}
+.video-row .linkbtn{flex:none; min-height:44px; padding:0 6px; margin:-4px -4px 0 0}
+.videolinks{margin:4px 0 -8px; text-align:center}
+.dialog.news{text-align:left; max-height:calc(100dvh - 40px); overflow:auto}
+.dialog.news > b{letter-spacing:-.02em; line-height:1.35; word-break:keep-all}
+.dialog.news .tag{display:inline-block; background:var(--yellow); color:var(--ink); font-size:13px; font-weight:800; border-radius:8px; padding:3px 9px; margin-bottom:10px}
+.dialog.news ul{list-style:none; margin:14px 0 0; padding:0; display:grid; gap:7px; font-size:15px; font-weight:600; word-break:keep-all}
+.dialog.news li{padding-left:18px; position:relative}
+.dialog.news li::before{content:""; position:absolute; left:2px; top:.55em; width:7px; height:7px; border-radius:50%; background:var(--accent)}
+.dialog.news p{font-size:14px; line-height:1.6; word-break:keep-all; margin-top:14px}
+.dialog.news .btn + .btn{margin-top:8px}
+.dialog.news dl{margin:12px 0 0; font-size:14px; line-height:1.55; word-break:keep-all}
+.dialog.news dt{font-weight:800; margin-top:12px}
+.dialog.news dd{margin:3px 0 0; color:var(--sub); overflow-wrap:anywhere}
+.dialog.news p.buymsg{background:var(--warn-bg); color:var(--ink); border-radius:10px; padding:10px 12px}
+.buylinks{display:flex; justify-content:center; flex-wrap:wrap; gap:0 10px; margin:6px 0 -8px}
+.buylinks .linkbtn{min-height:44px}
+.card .pic.film{display:flex; align-items:center; justify-content:center; background:var(--ink)}
+.card .pic.film svg{width:46px; height:46px; fill:none; stroke:var(--yellow); stroke-width:3; stroke-linejoin:round}
