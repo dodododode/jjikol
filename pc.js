@@ -8,6 +8,7 @@ import { ask, notify } from "./ui.js?v=51";
 const APP = window.APP;
 const $ = (id) => document.getElementById(id);
 window.__booted = true;
+$("bootMsg").hidden = true; // 늦게라도 불러왔으면 "불러오지 못했습니다" 안내를 거둡니다
 document.querySelectorAll(".app-name").forEach((el) => (el.textContent = APP.name));
 document.title = APP.name + " - 사진 받기";
 
@@ -56,10 +57,25 @@ const fmtTime = (t) => {
 };
 const RETRY = "폰에서 다시 올려주세요";
 
+// 사진 목록을 물어봅니다. 대답이 없으면 한 번 더 물어보고, 그래도 없으면 멈춰 있지 않고 알려 줍니다.
+const LIST_RETRY = 7000, LIST_GIVEUP = 20000;
+function listPhotos(c, onSlow) {
+  let t1, t2;
+  return new Promise((resolve, reject) => {
+    let left = 1;
+    const askServer = () => listAll(ref(storage, "u/" + c)).then(resolve, (e) => { if (--left === 0) reject(e); });
+    t1 = setTimeout(() => { left++; onSlow(); askServer(); }, LIST_RETRY);
+    t2 = setTimeout(() => reject(new Error("timeout")), LIST_GIVEUP);
+    askServer();
+  }).finally(() => { clearTimeout(t1); clearTimeout(t2); });
+}
+let loadSeq = 0; // 새로고침을 여러 번 눌러도 마지막 것만 화면에 씁니다
+
 // 목록은 곧바로 띄우고, 사진마다 정보와 미리보기를 따로 채웁니다.
 // 미리보기는 폰이 함께 올려 둔 작은 사진(_t_로 시작)을 씁니다. 원본은 받을 때만 내려받습니다.
 async function load() {
   if (!configured || !code || busy) return;
+  const seq = ++loadSeq;
   $("listPanel").hidden = false;
   $("cards").innerHTML = "";
   $("empty").hidden = true;
@@ -67,7 +83,8 @@ async function load() {
   $("zipMsg").hidden = true;
   $("count").textContent = "불러오는 중…";
   try {
-    const res = await listAll(ref(storage, "u/" + code));
+    const res = await listPhotos(code, () => { if (seq === loadSeq) $("count").textContent = "연결이 느려 다시 시도하는 중…"; });
+    if (seq !== loadSeq) return;
     const previews = new Map(), originals = [];
     res.items.forEach((r) => (r.name.startsWith("_t_") ? previews.set(r.name, r) : originals.push(r)));
     // 파일 이름이 올린 시각으로 시작하므로, 이름 순서가 곧 올린 순서입니다. (최근 것이 앞)
@@ -91,7 +108,10 @@ async function load() {
     });
   } catch (e) {
     console.error(e);
-    $("count").textContent = "불러오지 못했습니다. (" + (e.code || e.message) + ")";
+    if (seq !== loadSeq) return;
+    $("count").textContent = e.message === "timeout"
+      ? "인터넷 연결이 느려 사진을 불러오지 못했습니다. 새로고침을 눌러 주세요."
+      : "불러오지 못했습니다. (" + (e.code || e.message) + ")";
   }
 }
 function removeFromServer(p) {

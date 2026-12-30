@@ -40,7 +40,7 @@
     <div class="cards" id="cards"></div>
     <div class="empty" id="empty" hidden>올라온 사진이 없습니다. 폰에서 올린 뒤 새로고침을 눌러 주세요.<br>사진을 올렸는데도 안 보이면 코드가 맞는지 확인해 주세요.</div>
   </section>
-  <p class="muted" style="text-align:center; font-size:12px">버전 9</p>
+  <p class="muted" style="text-align:center; font-size:12px">버전 10</p>
 </div>
 
 <script src="config.js?v=28"></script>
@@ -53,8 +53,10 @@
       m.hidden = false;
     }
   }, 8000);
+  // 서버가 잠깐 멈춰도 화면이 뜨도록 저장해 둡니다. (sw.js)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
-<script type="module" src="pc.js?v=51"></script>
+<script type="module" src="pc.js?v=52"></script>
 <!-- 짧은 안내 문구(토스트) -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

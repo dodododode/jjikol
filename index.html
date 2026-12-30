@@ -112,6 +112,8 @@
   });
   // 폰에서는 맨 아래 법 안내를 접어 둡니다. (누르면 펼쳐집니다)
   if (window.innerWidth < 700) document.querySelectorAll("details.legal").forEach(function (d) { d.open = false; });
+  // 서버가 잠깐 멈춰도 화면이 뜨도록 저장해 둡니다. (sw.js)
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 </script>
 </body>
 </html>
