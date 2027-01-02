@@ -25,6 +25,8 @@ export function makeZip(files) {
   let offset = 0;
   for (const f of files) {
     const name = enc.encode(f.name);
+    // 이 ZIP 방식은 4GB까지만 됩니다. 넘으면 깨진 파일이 되므로 만들지 않습니다.
+    if (offset + 30 + name.length + f.data.length > 0xffffffff) throw new Error("zip-too-big");
     const crc = crc32(f.data), size = f.data.length;
     const [time, date] = dosTime(f.date || new Date());
     const local = new DataView(new ArrayBuffer(30));

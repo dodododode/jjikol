@@ -75,7 +75,7 @@ const oops = (code, status = 0) => Object.assign(new Error(code), { code, status
 async function post(path, body) {
   let res;
   try {
-    res = await fetch(API + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(API + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60000) });
   } catch (e) { throw oops("network"); }
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw oops(out.error || "server-error", res.status);
@@ -92,6 +92,21 @@ async function retry(it, fn) {
     }
   }
 }
+// 올리던 것의 허가증을 적어 둡니다. 올리다가 앱이 꺼지면 다음에 켤 때 취소해서, 올리지도 못한 용량이 하루 한도를 차지하지 않게 합니다.
+const PENDING = "videoPending";
+function pending() { try { return JSON.parse(localStorage.getItem(PENDING) || "[]"); } catch (e) { return []; } }
+function setPending(list) { try { localStorage.setItem(PENDING, JSON.stringify(list.slice(-20))); } catch (e) {} }
+const forget = (token) => setPending(pending().filter((t) => t !== token));
+// 취소하고 하루 사용량을 되돌립니다. 이미 다 올라간 것이면 "done"을 돌려줍니다.
+async function cancel(token) {
+  try { await post("/upload/abort", { token }); } catch (e) {
+    if (e.code === "network" || e.status >= 500) return ""; // 다음에 켤 때 다시
+    forget(token);
+    return e.code === "already-done" ? "done" : "";
+  }
+  forget(token);
+  return "";
+}
 // it = app.js의 목록 한 칸 { file, pct, gone, stop }
 async function upload(it, code, onProgress) {
   if (!proof) throw oops("not-purchased");
@@ -99,6 +114,7 @@ async function upload(it, code, onProgress) {
   const { token, partSize } = await retry(it, () => post("/upload/start", {
     code, name: file.name, size: file.size, type: typeOf(file), proof
   }));
+  setPending(pending().concat(token));
   const count = Math.ceil(file.size / partSize), parts = [], loaded = [], live = new Set();
   it.stop = () => live.forEach((x) => x.abort());
   let next = 0, failed = null, last = 0;
@@ -116,10 +132,14 @@ async function upload(it, code, onProgress) {
   };
   await Promise.all([worker(), worker(), worker()]);
   if (failed || it.gone) {
-    post("/upload/abort", { token }).catch(() => {}); // 조각을 지우고 하루 사용량을 되돌립니다
+    cancel(token); // 조각을 지우고 하루 사용량을 되돌립니다
     throw failed || oops("stopped");
   }
-  await retry(it, () => post("/upload/finish", { token, parts }));
+  try { await retry(it, () => post("/upload/finish", { token, parts })); } catch (e) {
+    if ((await cancel(token)) === "done") return; // 답만 못 받았을 뿐 이미 다 올라간 경우
+    throw e;
+  }
+  forget(token);
 }
 function putPart(token, n, blob, live, onProgress) {
   return new Promise((resolve, reject) => {
@@ -157,6 +177,7 @@ if (video.enabled) init();
 function init() {
   let price = "", known = false;
   let waiting = ""; // buy | restore : 앱의 답을 기다리는 중
+  let restoreTimer = 0;
 
   $("fileInput").accept = "image/*,video/*"; // 사진과 동영상을 함께 고릅니다
   $("videoHelp").hidden = false;
@@ -191,6 +212,9 @@ function init() {
     say("");
     waiting = what;
     paint();
+    // 구매 복원에 답이 없으면 버튼이 잠긴 채 남지 않게 풉니다. (결제는 오래 걸릴 수 있어 시간을 재지 않습니다)
+    clearTimeout(restoreTimer);
+    if (what === "restore") restoreTimer = setTimeout(() => { if (waiting === "restore") onEvent({ kind: "offline" }); }, 45000);
     try { fn(); } catch (e) { onEvent({ kind: "error" }); }
   }
 
@@ -202,7 +226,7 @@ function init() {
     error: "결제를 마치지 못했어요. 돈이 빠져나갔다면 다시 결제하지 말고 '구매 복원'을 눌러 주세요."
   };
   function onEvent(ev) {
-    const had = owned, was = waiting;
+    const had = owned, was = waiting, late = known;
     known = true;
     if (ev.kind !== "status") waiting = ""; // 단순 상태 알림에는 기다림을 끝내지 않습니다
     if (typeof ev.owned === "boolean") { owned = ev.owned; proof = owned ? ev.proof || null : null; }
@@ -211,6 +235,8 @@ function init() {
     paint();
     if (owned !== had) video.onChange();
 
+    // 편의점 결제처럼 나중에 확인된 결제: 앱으로 돌아왔을 때 열렸다고 알려 줍니다
+    if (ev.kind === "status" && late && owned && !had) toast("이제 동영상도 올릴 수 있어요");
     if (ev.kind === "bought" || ev.kind === "restored") {
       if (!owned) return;
       close("buyBox"); close("helpBox");
@@ -260,6 +286,8 @@ function init() {
   if (!seen) open("newsBox");
   $("newsClose").addEventListener("click", closeNews);
   $("newsGo").addEventListener("click", () => { closeNews(); if (owned) toast("사진 보관함에서 동영상도 함께 고르세요"); else video.askBuy(); });
+
+  pending().forEach(cancel); // 지난번에 올리다 만 것 정리
 
   // 켤 때마다 구매 상태를 확인합니다. 환불됐으면 닫히고, 늦게 확인된 결제는 이때 열립니다.
   paint();
