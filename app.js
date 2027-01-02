@@ -62,6 +62,9 @@ $("copyCode").addEventListener("click", async () => {
 // 코드 바꾸기 (코드가 다른 사람에게 알려졌을 때)
 $("newCode").addEventListener("click", async (e) => {
   e.preventDefault();
+  // 올리는 중에 바꾸면 사진이 두 코드로 나뉘므로, 다 올린 뒤에 바꾸게 합니다
+  const sending = () => items.some((i) => i.state === "up" || i.state === "wait");
+  if (sending()) { notify("사진을 다 올린 뒤에 코드를 바꿔 주세요."); return; }
   if (!(await ask({ title: "코드를 새로 바꿀까요?", msg: "바꾸면 PC에서도 새 코드를 다시 입력해야 하고, 이전 코드로 올린 사진은 이전 코드로만 볼 수 있습니다.", ok: "바꾸기" }))) return;
   code = makeCode();
   try { localStorage.setItem("code", code); } catch (e) {}
@@ -104,13 +107,13 @@ function makeTile(it) {
   el.innerHTML = '<img alt=""><span class="num"></span><button class="x" type="button" aria-label="빼기">×</button><i class="fill"></i><span class="state"></span>';
   el.querySelector(".x").addEventListener("click", (e) => {
     e.stopPropagation();
-    if (it.state !== "ready") return;
+    if (it.state !== "ready" && it.state !== "fail") return;
     items.splice(items.indexOf(it), 1);
     el.remove();
     refresh();
   });
   el.addEventListener("click", () => {
-    if (it.state === "fail") { it.state = "wait"; refresh(); pump(); }
+    if (it.state === "fail") { if (it.tooBig) return; it.state = "wait"; refresh(); pump(); }
     else if (it.state === "ready") openEditor(it);
   });
   return el;
@@ -160,16 +163,18 @@ function loadPicture(file) {
     img.src = url;
   });
 }
-let edOpening = false;
+let edOpening = false, edSeq = 0; // edSeq: 여는 중에 취소하면, 늦게 열린 사진을 버리기 위한 번호
 async function openEditor(it) {
   if (edOpening || ed) return;
   edOpening = true;
+  const seq = ++edSeq;
   // 누르자마자 화면을 먼저 띄워서, 눌렸다는 것을 바로 알 수 있게 합니다.
   $("editor").hidden = false;
   $("edTop").textContent = "사진을 여는 중…";
   edCanvas.width = 4; edCanvas.height = 3;
   try {
     const src = await loadPicture(it.file);
+    if (seq !== edSeq) { if (src.close) src.close(); return; }
     const w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
     if (!w || !h) throw new Error("size");
     const k = Math.min(1, 1600 / Math.max(w, h)); // 화면용은 작게
@@ -178,6 +183,7 @@ async function openEditor(it) {
     drawEditor();
   } catch (e) {
     console.error(e);
+    if (seq !== edSeq) return;
     $("editor").hidden = true;
     notify("이 사진은 열 수 없어 마스킹을 할 수 없습니다. (" + (e && e.message ? e.message : e) + ")");
   }
@@ -283,7 +289,7 @@ function edEnd() {
 }
 edCanvas.addEventListener("pointerup", edEnd);
 edCanvas.addEventListener("pointercancel", edEnd);
-function closeEditor() { if (ed && ed.src.close) ed.src.close(); ed = null; drag = null; $("editor").hidden = true; }
+function closeEditor() { if (ed && ed.src.close) ed.src.close(); ed = null; drag = null; edSeq++; edOpening = false; $("editor").hidden = true; }
 $("edUndo").addEventListener("click", () => {
   if (!ed || !ed.hist.length) return;
   ed.rects = ed.hist.pop(); ed.sel = -1; drawEditor();
@@ -297,6 +303,7 @@ $("edCancel").addEventListener("click", closeEditor);
 $("edDone").addEventListener("click", async () => {
   if (!ed) return;
   if (!ed.rects.length) { closeEditor(); return; }
+  const cur = ed;
   $("edDone").disabled = true;
   try {
     // 원래 크기로 다시 그립니다. 폰이 다룰 수 있는 한도를 넘는 아주 큰 사진만 줄입니다.
@@ -307,6 +314,7 @@ $("edDone").addEventListener("click", async () => {
     ctx.drawImage(ed.src, 0, 0, c.width, c.height);
     paintRects(ctx, c.width, c.height, ed.rects);
     const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
+    if (ed !== cur) { $("edDone").disabled = false; return; } // 저장하는 사이에 취소했으면 그대로 둡니다
     if (!blob || !blob.size) throw new Error("empty");
     const name = (ed.it.file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg";
     const it = ed.it;
@@ -357,12 +365,13 @@ function toast(msg) {
 
 // ── 화면 갱신 ─────────────────────────────
 const LABEL = { ready: "눌러서 마스킹", wait: "대기 중", done: "완료", fail: "실패 · 눌러서 재시도" };
+const MAX_BYTES = 30 * 1024 * 1024; // 저장소 규칙과 같은 값 (storage.rules.txt)
 function paint(it) {
   const el = it.el;
   el.className = "tile " + it.state;
   el.querySelector(".num").textContent = items.indexOf(it) + 1;
-  el.querySelector(".x").hidden = it.state !== "ready";
-  el.querySelector(".state").textContent = it.state === "up" ? Math.round(it.pct) + "%" : LABEL[it.state];
+  el.querySelector(".x").hidden = it.state !== "ready" && it.state !== "fail"; // 실패한 사진도 뺄 수 있게
+  el.querySelector(".state").textContent = it.state === "up" ? Math.round(it.pct) + "%" : it.state === "fail" && it.tooBig ? "30MB가 넘어요" : LABEL[it.state];
   el.querySelector(".fill").style.width = it.state === "up" ? it.pct + "%" : "0";
   let badge = el.querySelector(".mask");
   if (it.masked && !badge) { badge = document.createElement("span"); badge.className = "mask"; badge.textContent = "마스킹"; el.appendChild(badge); }
@@ -380,8 +389,10 @@ function refresh() {
   // 사진을 골라 둔 동안에는 앱의 "당겨서 새로고침"을 꺼서, 실수로 사진이 사라지지 않게 합니다
   try { if (window.JjikolApp && window.JjikolApp.setRefreshable) window.JjikolApp.setRefreshable(total === 0); } catch (e) {}
   // 상황에 맞는 안내만 보여 줍니다
-  $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요." : ready > 0 ? "사진을 누르면 마스킹할 수 있습니다." : "";
-  $("hintLine").hidden = !(busy > 0 || ready > 0);
+  $("hintLine").textContent = busy > 0 ? "올리는 동안에는 화면을 켜 두세요."
+    : fail > 0 ? "실패 이유: " + items.find((i) => i.state === "fail").err
+    : ready > 0 ? "사진을 누르면 마스킹할 수 있습니다." : "";
+  $("hintLine").hidden = !(busy > 0 || fail > 0 || ready > 0);
 
   const ub = $("uploadBtn");
   ub.disabled = !ready || !configured;
@@ -404,15 +415,15 @@ function refresh() {
     $("doneIcon").className = fail ? "check warn" : "check";
     $("doneBox").hidden = false;
     $("doneOk").focus();
-    if (!fail) setTimeout(() => {
-      if (items.every((i) => i.state === "done")) { items.length = 0; grid.innerHTML = ""; refresh(); }
-    }, 1100);
   }
+  if (finished && !fail) setTimeout(() => {
+    if (items.length && items.every((i) => i.state === "done")) { items.length = 0; grid.innerHTML = ""; refresh(); }
+  }, 1100);
 }
 
 // 올리는 동안 화면 꺼짐 방지. 앱에서는 앱에 알리고, 브라우저에서는 브라우저 기능을 씁니다.
-let awake = false, wakeLock = null;
-function keepAwake(on) {
+let awake = null, wakeLock = null;
+function keepAwake(on) { // 처음 한 번은 꼭 알려서, 올리다가 화면이 새로 열렸을 때 앱에 남은 "올리는 중" 상태를 풉니다
   if (on === awake) return;
   awake = on;
   try { if (window.JjikolApp && window.JjikolApp.keepScreenOn) window.JjikolApp.keepScreenOn(on); } catch (e) {}
@@ -486,6 +497,7 @@ async function uploadWithRetry(it) {
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     try {
       if (!it.file.size) throw new Error("empty-file");
+      if (it.file.size >= MAX_BYTES) { it.tooBig = true; throw new Error("too-big"); }
       const path = `u/${code}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeName(it.file.name)}`;
       const r = ref(storage, path);
       const task = uploadBytesResumable(r, it.file, {
@@ -510,7 +522,7 @@ async function uploadWithRetry(it) {
     } catch (e) {
       lastErr = e;
       const c = e.code || e.message;
-      if (c === "storage/unauthorized" || c === "empty-file") break; // 다시 해도 같은 결과
+      if (c === "storage/unauthorized" || c === "empty-file" || c === "too-big") break; // 다시 해도 같은 결과
       if (attempt < MAX_TRIES) await sleep(1500 * attempt);
     }
   }
@@ -528,8 +540,9 @@ function refreshBar() { // 진행 막대만 가볍게 갱신
 function explain(e) {
   const c = e.code || e.message || "";
   if (c === "empty-file") return "사진 파일이 비어 있습니다.";
+  if (c === "too-big") return "한 장에 30MB까지 올릴 수 있습니다. 이 사진은 ×를 눌러 빼 주세요.";
   if (c === "size-mismatch") return "올라간 크기가 원본과 달라 취소했습니다.";
-  if (c === "storage/unauthorized") return "저장소 규칙이 올리기를 막고 있습니다. (Firebase Storage 규칙 확인)";
+  if (c === "storage/unauthorized") return "올릴 수 없는 파일입니다. 사진만 올릴 수 있습니다.";
   if (c === "storage/retry-limit-exceeded") return "인터넷이 불안정합니다.";
   if (c === "storage/quota-exceeded") return "저장 공간 한도를 넘었습니다.";
   return "올리지 못했습니다. (" + c + ")";

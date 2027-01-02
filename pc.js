@@ -32,6 +32,7 @@ $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const c = clean($("codeInput").value);
   if (c.length !== 8) { notify("코드는 8자리입니다."); return; }
+  if (busy) { notify("사진을 받는 중입니다. 다 받은 뒤에 다시 눌러 주세요."); return; }
   code = c;
   remember(c);
   load();
@@ -44,7 +45,7 @@ function remember(c) {
 $("forget").addEventListener("click", async () => {
   if (!(await ask({ title: "기억해 둔 코드를 지울까요?", msg: "여러 사람이 함께 쓰는 PC라면 지워 두는 것이 안전합니다.", ok: "지우기" }))) return;
   try { localStorage.removeItem("pcCode"); } catch (e) {}
-  code = ""; photos = [];
+  code = ""; photos = []; loadSeq++; // 불러오던 목록이 늦게 와도 버립니다
   $("codeInput").value = ""; $("forget").hidden = true; $("listPanel").hidden = true;
   $("codeInput").focus();
 });
@@ -56,6 +57,9 @@ const fmtTime = (t) => {
   return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 const RETRY = "폰에서 다시 올려주세요";
+// 찍올 앱이나 카카오톡·네이버 앱 안의 화면은 파일을 저장하지 못합니다.
+// 저장되지 않았는데 서버에서 지워지면 사진을 잃으므로, 여기서는 받기를 막습니다.
+const CANT_SAVE = !!window.JjikolApp || /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|DaumApps|; wv\)/i.test(navigator.userAgent);
 
 // 사진 목록을 물어봅니다. 대답이 없으면 한 번 더 물어보고, 그래도 없으면 멈춰 있지 않고 알려 줍니다.
 const LIST_RETRY = 7000, LIST_GIVEUP = 20000;
@@ -77,7 +81,9 @@ async function load() {
   if (!configured || !code || busy) return;
   const seq = ++loadSeq;
   $("listPanel").hidden = false;
+  photos = []; // 불러오는 동안 예전 목록을 받거나 지우지 않게 비웁니다
   $("cards").innerHTML = "";
+  updateBar();
   $("empty").hidden = true;
   $("resultMsg").hidden = true;
   $("zipMsg").hidden = true;
@@ -99,12 +105,7 @@ async function load() {
     previews.forEach((r) => deleteObject(r).catch(() => {}));
     render();
     photos.forEach((p) => {
-      p.meta = getMetadata(p.ref).then((m) => {
-        p.size = Number(m.size); p.time = m.timeCreated;
-        p.name = (m.customMetadata && m.customMetadata.originalName) || p.ref.name;
-        if (p.size === 0) p.bad = "잘못 올라간 사진 · " + RETRY;
-        if (p.el) { p.el.querySelector(".nm").textContent = p.name; paintInfo(p); }
-      }).catch(() => { p.size = -1; if (p.el) paintInfo(p); });
+      p.meta = loadInfo(p);
     });
   } catch (e) {
     console.error(e);
@@ -113,6 +114,14 @@ async function load() {
       ? "인터넷 연결이 느려 사진을 불러오지 못했습니다. 새로고침을 눌러 주세요."
       : "불러오지 못했습니다. (" + (e.code || e.message) + ")";
   }
+}
+function loadInfo(p) {
+  return getMetadata(p.ref).then((m) => {
+    p.size = Number(m.size); p.time = m.timeCreated;
+    p.name = (m.customMetadata && m.customMetadata.originalName) || p.ref.name;
+    if (p.size === 0) p.bad = "잘못 올라간 사진 · " + RETRY;
+    if (p.el) { p.el.querySelector(".nm").textContent = p.name; paintInfo(p); }
+  }).catch(() => { p.size = -1; if (p.el) paintInfo(p); });
 }
 function removeFromServer(p) {
   return deleteObject(p.ref).then(() => { if (p.preview) deleteObject(p.preview).catch(() => {}); });
@@ -123,7 +132,7 @@ function paintInfo(p) {
   if (p.bad) { mt.className = "bad"; mt.textContent = p.bad; p.el.style.borderColor = "#b3261e"; }
   else if (p.size == null) { mt.className = "mt"; mt.textContent = "불러오는 중…"; }
   else if (p.size < 0) { mt.className = "mt"; mt.textContent = "정보를 불러오지 못했습니다"; }
-  else { mt.className = "mt"; mt.textContent = fmtSize(p.size) + " · " + fmtTime(p.time); p.el.style.borderColor = ""; }
+  else { mt.className = "mt"; mt.textContent = fmtSize(p.size) + " · " + (p.noView ? "미리보기 없음(받기는 됩니다)" : fmtTime(p.time)); p.el.style.borderColor = ""; }
 }
 function render() {
   const cards = $("cards");
@@ -139,7 +148,7 @@ function render() {
     const show = (r) => getDownloadURL(r).then((u) => { img.src = u; });
     img.addEventListener("error", () => {
       if (usingPreview) { usingPreview = false; show(p.ref).catch(() => {}); }
-      else if (!p.bad) { p.bad = "사진이 열리지 않음 · " + RETRY; paintInfo(p); }
+      else { p.noView = true; paintInfo(p); } // 아이폰·갤럭시의 HEIC처럼 브라우저가 못 여는 사진도 받기는 됩니다
     });
     show(p.preview || p.ref).catch(() => { if (usingPreview) { usingPreview = false; show(p.ref).catch(() => {}); } });
     el.querySelector(".nm").textContent = "";
@@ -194,6 +203,7 @@ function saveBlob(blob, filename) {
 // 서버에서 읽어 온 크기가 올릴 때 크기와 같아야 "제대로 받은 것"으로 봅니다.
 async function fetchPhoto(p) {
   await p.meta; // 크기 정보가 올 때까지 기다립니다
+  if (p.size < 0) { p.meta = loadInfo(p); await p.meta; } // 못 불러왔으면 한 번 더 물어봅니다
   if (p.size === 0) throw new Error("empty");
   if (p.size < 0) throw new Error("no-info");
   const blob = await getBlob(p.ref);
@@ -204,6 +214,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function receive(list, asZip) {
   if (busy || !list.length) return;
+  if (CANT_SAVE) {
+    notify("이 화면에서는 사진을 저장할 수 없어서 받지 않았습니다. 사진은 그대로 있습니다.\nPC의 크롬이나 엣지에서 jjikol.kr을 열고 코드를 넣어 받아 주세요.", "PC에서 받아 주세요");
+    return;
+  }
   busy = true;
   $("resultMsg").hidden = true;
   $("zipMsg").hidden = true;
@@ -213,6 +227,7 @@ async function receive(list, asZip) {
 
   for (let i = 0; i < list.length; i++) {
     const p = list[i];
+    if (p.size !== 0) p.bad = ""; // 다시 받을 때는 지난번 오류 표시를 지웁니다
     btn.textContent = `받는 중 ${i + 1} / ${list.length}`;
     try {
       const blob = await fetchPhoto(p);
@@ -222,7 +237,9 @@ async function receive(list, asZip) {
       good.push(p);
     } catch (e) {
       console.error(e);
-      p.bad = "받지 못함 · " + RETRY;
+      p.bad = e.code === "storage/object-not-found" ? "이미 받았거나 지워진 사진"
+        : e.message === "empty" || e.message === "size-mismatch" ? "받지 못함 · " + RETRY
+        : "받지 못함 · 잠시 뒤 다시 받아 주세요";
       paintInfo(p);
     }
   }
@@ -247,7 +264,8 @@ async function receive(list, asZip) {
     await Promise.all(good.map((p) => removeFromServer(p).then(() => {
       removed++;
       p.el.remove();
-      photos.splice(photos.indexOf(p), 1);
+      const at = photos.indexOf(p);
+      if (at >= 0) photos.splice(at, 1);
     }).catch((e) => console.error(e))));
   }
 
@@ -255,7 +273,7 @@ async function receive(list, asZip) {
   if (saved) {
     let msg = good.length ? `${good.length}장을 받았고 서버에서 지웠습니다.` : "";
     if (good.length && removed < good.length) msg = `${good.length}장을 받았습니다. ${good.length - removed}장은 서버에서 지우지 못해 남아 있습니다.`;
-    if (failed) msg += ` ${failed}장은 받지 못해 남겨두었습니다. 빨간 표시가 된 사진을 ${RETRY}.`;
+    if (failed) msg += ` ${failed}장은 받지 못해 남겨두었습니다. 사진의 빨간 안내를 확인해 주세요.`;
     $("resultMsg").textContent = msg.trim();
     $("resultMsg").hidden = false;
     if (good.length) toast(`${good.length}장을 저장했어요`);

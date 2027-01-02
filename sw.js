@@ -1,12 +1,12 @@
 // 항상 최신 파일을 먼저 받아옵니다. (수정한 내용이 바로 반영되도록)
 // 서버가 대답을 안 하고 멈춰 있으면 WAIT 만큼만 기다리고, 저장해 둔 화면을 대신 띄웁니다.
-const CACHE = "app-v52";
+const CACHE = "app-v53";
 const WAIT = 4000;        // 서버를 기다리는 시간
 const SLOW_FOR = 30000;   // 한 번 멈췄으면 이 시간 동안은 기다리지 않고 저장본부터 띄웁니다
 // 한 번이라도 들어왔으면 열려야 하는 화면들. (?v= 숫자는 각 html에 적힌 것과 같아야 합니다)
 const CORE = [
   "index.html", "home.css?v=47", "config.js?v=4",
-  "pc.html", "style.css?v=51", "config.js?v=28", "pc.js?v=52", "zip.js", "ui.js?v=51"
+  "pc.html", "style.css?v=51", "config.js?v=28", "pc.js?v=53", "zip.js", "ui.js?v=51"
 ];
 let slowUntil = 0;
 
